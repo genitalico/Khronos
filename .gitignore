@@ -1,0 +1,48 @@
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Temporales y logs
+*.tmp
+*.temp
+*.bak
+*.log
+logs/
+tmp/
+
+# Compilación / dependencias (genérico, ajustar al elegir stack)
+bin/
+obj/
+build/
+dist/
+out/
+target/
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+coverage/
+*.coverage
+TestResults/
+
+# Datos locales / bases de datos locales
+*.sqlite
+*.sqlite3
+*.db
+data/
