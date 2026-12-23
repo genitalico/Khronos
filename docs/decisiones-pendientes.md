@@ -5,9 +5,9 @@ Decisiones por acordar con Galileo antes de redactar los specs `docs/specs/00` a
 | ID | Decisión | Estado |
 |---|---|---|
 | D1 | Nombre del proyecto/repo y namespace en GitLab | Pendiente |
-| D2 | Stack backend y base de datos | Pendiente |
+| D2 | Stack backend y base de datos | Resuelta (Go + PostgreSQL) |
 | D3 | Arquitectura multi-tenant y modelo de centros de trabajo | Pendiente |
-| D4 | Frontend / clientes del MVP | Pendiente |
+| D4 | Frontend / clientes del MVP | Parcial (Web Admin + PWA; falta stack front) |
 | D5 | Estrategia de no repudio e integridad | Pendiente |
 | D6 | Política por defecto de la ventana de aclaraciones | Pendiente |
 | D7 | Política por defecto de retención | Pendiente |
@@ -24,13 +24,9 @@ Decisiones por acordar con Galileo antes de redactar los specs `docs/specs/00` a
 
 ## D2. Stack backend y base de datos
 
-- **Opciones:**
-  - C# / .NET 10 + PostgreSQL (como en otros proyectos de Galileo).
-  - Go + PostgreSQL.
-  - TypeScript (Node.js) + PostgreSQL.
-  - Otro.
+- **Opciones consideradas:** C# / .NET 10 + PostgreSQL, Go + PostgreSQL, TypeScript (Node.js) + PostgreSQL.
 - **Consideraciones:** soporte transaccional fuerte, restricciones a nivel de base de datos para impedir `UPDATE`/`DELETE` sobre eventos, manejo de zonas horarias, generación de PDF.
-- **Decisión:** pendiente.
+- **Decisión (2026-12-23):** **Go (Golang) + PostgreSQL** como stack base de backend.
 
 ## D3. Arquitectura multi-tenant y modelo de centros de trabajo
 
@@ -43,13 +39,9 @@ Decisiones por acordar con Galileo antes de redactar los specs `docs/specs/00` a
 
 ## D4. Frontend / clientes del MVP
 
-- **Opciones:**
-  - Web de administración (RH / persona empleadora).
-  - Portal de la persona trabajadora para consulta y aclaraciones (STPS Sexta).
-  - Kiosco PWA/tablet con soporte offline (registro alternativo, STPS Séptima VI).
-  - App móvil.
-  - Integraciones con relojes checadores / lectores biométricos existentes.
-- **Decisión:** pendiente (definir alcance del MVP).
+- **Opciones consideradas:** Web Admin (RH), Portal/PWA del empleado, Kiosco PWA/tablet offline, App móvil nativa, integraciones con relojes checadores.
+- **Decisión parcial (2026-12-23):** **Web Admin + PWA** para empleados (fichaje, consulta y aclaraciones; extensible a modo kiosco offline). App móvil nativa queda para una fase posterior sobre la misma API REST.
+- **Pendiente dentro de D4:** elegir la tecnología/framework del frontend PWA (por ejemplo React/Vite + TypeScript, Next.js, Vue/Nuxt, SvelteKit, o Go + templ/HTMX si se busca simplicidad).
 
 ## D5. Estrategia de no repudio e integridad
 
