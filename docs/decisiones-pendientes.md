@@ -6,12 +6,12 @@ Decisiones por acordar con Galileo antes de redactar los specs `docs/specs/00` a
 |---|---|---|
 | D1 | Nombre del proyecto/repo y namespace en GitLab | Pendiente |
 | D2 | Stack backend y base de datos | Resuelta (Go + PostgreSQL) |
-| D3 | Arquitectura multi-tenant y modelo de centros de trabajo | Pendiente |
+| D3 | Arquitectura multi-tenant y modelo de centros de trabajo | Resuelta (multi-tenant con `employer_id` + RLS) |
 | D4 | Frontend / clientes del MVP | Parcial (Web Admin + PWA; falta stack front) |
-| D5 | Estrategia de no repudio e integridad | Pendiente |
-| D6 | Política por defecto de la ventana de aclaraciones | Pendiente |
-| D7 | Política por defecto de retención | Pendiente |
-| D8 | Despliegue y operación | Pendiente |
+| D5 | Estrategia de no repudio e integridad | Resuelta (hash chain + firma + sellado de tiempo) |
+| D6 | Política por defecto de la ventana de aclaraciones | Resuelta (15 días por defecto, configurable) |
+| D7 | Política por defecto de retención | Resuelta (mínimo legal 1+1 año; acción al vencer después) |
+| D8 | Despliegue y operación | Resuelta (imagen Docker portable) |
 
 ---
 
@@ -30,12 +30,8 @@ Decisiones por acordar con Galileo antes de redactar los specs `docs/specs/00` a
 
 ## D3. Arquitectura multi-tenant y modelo de centros de trabajo
 
-- **Opciones de aislamiento:**
-  - Base de datos compartida con `employer_id` (y Row-Level Security en PostgreSQL).
-  - Esquema por tenant.
-  - Base de datos por tenant.
-- **Centros de trabajo:** la STPS define "centro de trabajo" (Segunda II), exceptúa microempresas por centro de trabajo (Quinta I) y el calendario habla de "tamaño de empresa". Definir la jerarquía persona empleadora → centro de trabajo → persona trabajadora, y dónde se registra el tamaño y las excepciones.
-- **Decisión:** pendiente.
+- **Decisión (2026-12-23):** **Multi-tenant desde el día 1** (aunque inicialmente opere con un solo empleador).
+- **Aislamiento y jerarquía:** base de datos compartida en PostgreSQL con `employer_id` obligatorio y Row-Level Security (RLS); jerarquía `empleador → centro de trabajo → trabajador` para soportar exenciones y conteo por centro de trabajo (STPS Segunda II y Quinta I).
 
 ## D4. Frontend / clientes del MVP
 
@@ -46,30 +42,21 @@ Decisiones por acordar con Galileo antes de redactar los specs `docs/specs/00` a
 ## D5. Estrategia de no repudio e integridad
 
 - **Contexto:** la norma exige inalterabilidad, trazabilidad, autenticidad y no repudio (STPS Segunda VII, Séptima III, Novena), sin imponer una técnica.
-- **Opciones:**
-  - Cadena de hashes SHA-256 entre eventos.
-  - Firma digital de exportaciones (PDF/JSON/CSV).
-  - Sellado de tiempo.
-  - Combinación de las anteriores.
-- **Decisión:** pendiente.
+- **Decisión (2026-12-23):** **Combinación completa:**
+  - Cadena de hashes SHA-256 entre eventos en el ledger (`prev_hash` / `event_hash`).
+  - Firma digital en exportaciones (`PDF`, `JSON`, `CSV`) y checksum verificable.
+  - Sellado de tiempo (timestamping verificable).
 
 ## D6. Política por defecto de la ventana de aclaraciones
 
 - **Contexto:** la STPS Sexta dice "15 días siguientes" sin precisar naturales o hábiles, remite el procedimiento al contrato individual, colectivo o reglamento interior, y no ordena bloquear solicitudes fuera de plazo.
-- **Preguntas:**
-  - ¿15 días naturales o hábiles por defecto?
-  - ¿Flujo de aprobación (quién revisa y resuelve)?
-  - ¿Qué pasa después de los 15 días: se permite con marca de "fuera de plazo", se requiere autorización especial o se rechaza?
-- **Decisión:** pendiente (configurable por persona empleadora en cualquier caso).
+- **Decisión (2026-12-23):** **15 días por defecto, configurable por persona empleadora** (incluyendo días naturales vs hábiles, roles de aprobación RH/supervisor y comportamiento para solicitudes fuera de plazo).
 
 ## D7. Política por defecto de retención
 
-- **Contexto:** mínimo legal "por lo menos, durante el último año y un año después de que se extinga la relación laboral" (STPS Octava). Otras normas pueden exigir plazos mayores (por ejemplo 5 años por el Código Fiscal de la Federación).
-- **Preguntas:** ¿mínimo legal 1 + 1 año o 5 años por defecto? ¿Archivado en frío después de cierto plazo? ¿Qué hacer al vencer el plazo (anonimizar, conservar, eliminar según política)?
-- **Decisión:** pendiente.
+- **Contexto:** mínimo legal "por lo menos, durante el último año y un año después de que se extinga la relación laboral" (STPS Octava).
+- **Decisión (2026-12-23):** **1 año activo (+ 1 año tras la baja para cubrir el mínimo legal de la STPS Octava) por defecto**, configurable por empleador. La política de qué hacer al vencer el plazo (conservar, archivar en frío, anonimizar o depurar) se definirá en una fase posterior.
 
 ## D8. Despliegue y operación
 
-- **Opciones:** Docker Compose en VPS propio, Azure Container Apps, otro.
-- **Consideraciones:** respaldos (STPS Séptima III), disponibilidad (Segunda IV), monitoreo, costo.
-- **Decisión:** pendiente.
+- **Decisión (2026-12-23):** **Imagen Docker portable** (más `docker-compose.yml` para desarrollo/operación local) desplegable en cualquier plataforma que soporte contenedores (VPS, Azure Container Apps, etc.), considerando respaldos (STPS Séptima III) y disponibilidad (Segunda IV).
