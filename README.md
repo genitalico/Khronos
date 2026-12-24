@@ -2,7 +2,7 @@
 
 **Khronos** es el sistema para que las personas empleadoras en México registren electrónicamente la jornada laboral de cada persona trabajadora, conforme a la reforma de la Ley Federal del Trabajo en materia de reducción de la jornada laboral y a las disposiciones de la Secretaría del Trabajo y Previsión Social (STPS).
 
-> **Estado:** decisiones D1–D9 cerradas y specs `docs/specs/00` a `05` redactados. Todavía no hay código; la implementación sigue los hitos del [spec 05](docs/specs/05-pruebas-e-invariantes.md).
+> **Estado:** Hito 1 (esquema PostgreSQL, migraciones `goose`, `sqlc`, RLS, triggers `append-only`, `bootstrap-super-admin` y pruebas de integración) completado. Consulta el avance vivo en [`docs/progreso.md`](docs/progreso.md).
 
 ## Marco legal resumido
 
@@ -56,6 +56,7 @@ khronos/
 │   │   └── matriz-cumplimiento.md# Trazabilidad norma → requisito
 │   ├── decisiones-pendientes.md  # Decisiones D1–D9 (resueltas)
 │   ├── base-de-datos.md          # Esquema canónico de BD (base obligatoria)
+│   ├── progreso.md               # Tablero de progreso multi-agente (H0–H6)
 │   └── specs/                    # Specs técnicos 00–05
 ├── contracts/
 │   └── openapi.json              # OpenAPI 3.1 generado por Huma v2 (fuente única del contrato)

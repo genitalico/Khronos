@@ -31,6 +31,8 @@ Dockerfile, docker-compose.yml, Makefile
 
 Base de datos (obligatoria): [`docs/base-de-datos.md`](docs/base-de-datos.md). Es el esquema canónico de las 27 tablas, sincronizado con el spec 01; las migraciones goose y las consultas sqlc deben cumplirlo. Si difiere del spec 01, manda el spec 01 y ambos se actualizan en el mismo cambio.
 
+Tablero de progreso multi-agente: [`docs/progreso.md`](docs/progreso.md) — consúltalo antes de iniciar trabajo y actualízalo al cerrar cada entregable.
+
 Especificaciones: `docs/specs/00-dominio-y-cumplimiento.md`, `01-modelo-datos-y-ledger.md`, `02-api-y-autenticacion.md`, `03-clientes-y-modalidades.md`, `04-portal-aclaraciones-y-exportacion.md`, `05-pruebas-e-invariantes.md`. Léelas antes de implementar.
 
 ## 4. Reglas por proyecto
