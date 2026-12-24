@@ -154,6 +154,16 @@ Manifiesto `manifest.json` del lote, en JSON canónico (RFC 8785):
 - Herramienta de línea de comandos `khronos verify` en el mismo binario, para verificar sin acceso al servidor usando la llave pública publicada.
 - `GET /v1/audit/verify-chain` verifica la cadena del empleador en la base de datos.
 
+### 4.6 Exportación con tenant suspendido o archivado
+
+**[DISEÑO]** (estados en spec 00 §2.1 y respuesta HTTP en spec 02 §1.1.1).
+
+- La suspensión o archivado de un tenant **no** altera sus registros ni su cadena; el registro se conserva **[LEGAL: STPS Octava]** y debe poder entregarse a la autoridad cuando lo requiera **[LEGAL: STPS Tercera, segundo párrafo; LFT art. 132 XXXIV, párr. 1]**.
+- Tenant `SUSPENDED`: `employer_admin` y `hr_reviewer` pueden seguir generando y descargando exportaciones STPS (`POST /v1/exports/stps`) y consultando registros. `super_admin` puede generarlas desde la vista de soporte con motivo (`POST /v1/platform/employers/{employer_id}/exports/stps`).
+- Tenant `ARCHIVED`: solo `super_admin` genera la exportación de cumplimiento, con motivo.
+- El manifiesto identifica a quien generó el lote en `issuer.generated_by_user_id` y `issuer.generated_by_role` (p. ej. `super_admin`); `issuer` sigue identificando al empleador cuyos registros se exportan. Cada generación o descarga por `super_admin` queda en `platform_audit_log` (`support.export`) y en el `audit_log` del tenant.
+- Mientras el tenant está suspendido no se aceptan nuevas aclaraciones ni ajustes; las aclaraciones abiertas conservan su estado y se pueden tramitar al reactivar.
+
 ## 5. Retención y respaldo
 
 - Conservación mínima: "por lo menos, durante el último año y un año después de que se extinga la relación laboral" **[LEGAL: STPS Octava]**.
@@ -161,6 +171,7 @@ Manifiesto `manifest.json` del lote, en JSON canónico (RFC 8785):
 
 **[DISEÑO: D7]**
 - Configuración por empleador con mínimos legales (spec 01 `employers`).
+- Suspender o archivar un tenant nunca borra ni acorta la conservación de sus registros; la política de retención (D7) sigue aplicando igual (spec 00 §2.1).
 - Al dar de baja (`terminated_on`), se calcula `retention_eligible_at = terminated_on + retention_after_termination_months`. Para personas activas, los registros con más de `retention_active_months` se marcan en reportes como "fuera del mínimo de conservación activa", sin borrarse.
 - Acción al vencer: **diferida**; por defecto conservar y marcar elegibilidad. No hay borrado automático.
 - **Respaldos [DISEÑO: D8]:** `docker-compose.yml` incluye un servicio/tarea opcional de `pg_dump` programado; en producción el operador debe programar respaldos y probar restauraciones. Procedimiento documentado en `docs/operacion/respaldos.md` (a crear en el hito 7). Restaurar un respaldo no debe romper la cadena: tras restaurar se ejecuta `verify-chain`.

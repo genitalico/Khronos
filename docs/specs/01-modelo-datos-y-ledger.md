@@ -22,7 +22,7 @@ Convenciones de origen: **[LEGAL]** norma, **[DISEÑO]** decisión técnica de K
 |---|---|---|
 | `khronos_owner` | Ejecuta migraciones goose | Dueño de tablas; no se usa en tiempo de ejecución |
 | `khronos_app` | Pool `pgx/v5` de la API | `NOSUPERUSER NOBYPASSRLS`, no dueño de tablas, sin `DELETE`/`UPDATE` sobre tablas append-only |
-| `khronos_platform` | Operaciones de plataforma (alta de empleadores, tareas programadas de sellado) | `NOBYPASSRLS`; acceso cruzado solo mediante políticas explícitas descritas abajo |
+| `khronos_platform` | Operaciones de plataforma del modo Super Admin (alta y administración de tenants, bootstrap) y tareas programadas de sellado | `NOBYPASSRLS`; administra tablas de plataforma solo con `app.current_scope = 'platform'` (§2.1); sin `UPDATE`/`DELETE` sobre tablas append-only |
 | `khronos_readonly` | Soporte / verificación | Solo `SELECT`, `NOBYPASSRLS` |
 
 Todas las tablas con `employer_id` activan `ENABLE ROW LEVEL SECURITY` y `FORCE ROW LEVEL SECURITY` (para que aplique incluso al dueño en consultas accidentales).
@@ -41,12 +41,58 @@ Reglas de ejecución:
 - Cada petición autenticada abre una transacción `pgx` y ejecuta `SELECT set_config('app.current_employer_id', $1, true)` (equivalente a `SET LOCAL`), con el `employer_id` **tomado del token**, nunca de un parámetro del cliente. Al terminar la transacción el valor se descarta, por lo que es seguro con pool de conexiones.
 - `current_setting(..., true)` devuelve `NULL` si no se fijó; la política entonces no deja ver ni escribir ninguna fila (**denegar por defecto**).
 - La tabla `employers` usa `id` como clave de tenant: política `id = current_setting(...)`.
-- `platform_admin` y procesos internos fijan `app.current_employer_id` al empleador sobre el que operan; el alta de un nuevo empleador se hace con una función `SECURITY DEFINER` propiedad de `khronos_owner` que inserta en `employers` y sus catálogos base, y registra la acción en `audit_log`.
+- `super_admin` y procesos internos, cuando operan sobre datos de un tenant, fijan `app.current_employer_id` al empleador concreto sobre el que operan (§2.1).
+- El alta de un nuevo empleador se hace desde `/v1/platform/employers` con `app.current_scope = 'platform'`; inserta en `employers`, siembra sus catálogos base y `ledger_heads`, opcionalmente crea el primer `employer_admin`, y registra la acción en `platform_audit_log` en la misma transacción.
 - Pruebas obligatorias de aislamiento en el [spec 05](05-pruebas-e-invariantes.md).
+
+### 2.1 Alcance de plataforma y Super Admin
+
+**[DISEÑO: D3]** Además de `app.current_employer_id`, cada transacción fija `app.current_scope`, que vale `'platform'` o `'tenant'`. Si no se fija, se trata como `'tenant'` (denegar por defecto para tablas de plataforma).
+
+| Variable de sesión | Valores | Quién la fija |
+|---|---|---|
+| `app.current_scope` | `'platform'` / `'tenant'` | Middleware: `'platform'` solo en endpoints `/v1/platform/...` con token de rol `super_admin`; `'tenant'` en el resto |
+| `app.current_employer_id` | UUID del tenant / vacío | Token del tenant; o, para `super_admin`, el `employer_id` de la ruta en una **vista de soporte** sobre un solo tenant |
+
+Reglas:
+
+1. **Tablas de plataforma** (`employers` en su administración global, `platform_audit_log` y las filas de `users` con rol `super_admin`): se administran (listar todos los tenants, insertar, cambiar `status`) solo cuando `app.current_scope = 'platform'`.
+2. **Tablas de datos del tenant** (`attendance_events`, `attendance_adjustments`, `workday_summaries`, `disputes`, `incidents`, `employees`, `workplaces`, exportaciones, etc.): **siempre** exigen un `app.current_employer_id` concreto, sin importar el alcance. `app.current_scope = 'platform'` **no** abre acceso a datos de tenant. Nunca se permite una consulta sin tenant que mezcle filas de distintos empleadores, tampoco para `super_admin`.
+3. **Métricas operativas por tenant:** los conteos globales (centros de trabajo, personas activas, último registro) se obtienen con funciones `SECURITY DEFINER` propiedad de `khronos_owner` que devuelven **solo agregados** por `employer_id` y solo son ejecutables con `app.current_scope = 'platform'`. No devuelven nombres, CURP ni eventos individuales.
+4. **Vista de soporte:** `super_admin` fija `app.current_scope = 'platform'` y `app.current_employer_id = <tenant>`; la transacción se abre en modo **solo lectura** (`SET TRANSACTION READ ONLY`), exige `reason` y se registra en `platform_audit_log` (acción `support.view`). La única escritura permitida en soporte es generar exportaciones de cumplimiento STPS de ese tenant (vía endpoint propio, auditado).
+5. Un token de tenant nunca puede fijar `app.current_scope = 'platform'`; el middleware lo deriva del rol verificado, nunca de encabezados o parámetros del cliente.
+
+```sql
+-- employers: el tenant ve/edita solo su propia fila; la plataforma administra todas
+ALTER TABLE employers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE employers FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY employers_access ON employers
+  USING (id = NULLIF(current_setting('app.current_employer_id', true), '')::uuid
+         OR current_setting('app.current_scope', true) = 'platform')
+  WITH CHECK (current_setting('app.current_scope', true) = 'platform'
+         OR id = NULLIF(current_setting('app.current_employer_id', true), '')::uuid);
+
+-- El tenant no puede cambiar su propio estado ni su trazabilidad de creación
+CREATE TRIGGER employers_protect_platform_fields
+  BEFORE UPDATE ON employers
+  FOR EACH ROW EXECUTE FUNCTION khronos_employers_protect_platform_fields();
+-- la función rechaza cambios de status, status_reason, status_changed_at_utc
+-- y created_by_user_id si current_setting('app.current_scope', true) <> 'platform'
+
+-- platform_audit_log: solo alcance de plataforma
+ALTER TABLE platform_audit_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE platform_audit_log FORCE ROW LEVEL SECURITY;
+CREATE POLICY platform_only ON platform_audit_log
+  USING (current_setting('app.current_scope', true) = 'platform')
+  WITH CHECK (current_setting('app.current_scope', true) = 'platform');
+```
+
+La política de inserción de `employers` exige `app.current_scope = 'platform'` (un `INSERT` solo evalúa `WITH CHECK`; el alta siempre ocurre desde `/v1/platform/employers`). No existe `DELETE` sobre `employers`: archivar es cambiar `status` a `ARCHIVED` (spec 00 §2.1).
 
 ## 3. Protección append-only
 
-**[DISEÑO]** aplicado a `attendance_events`, `attendance_adjustments`, `dispute_events`, `export_signatures`, `timestamp_seals` y `audit_log`.
+**[DISEÑO]** aplicado a `attendance_events`, `attendance_adjustments`, `dispute_events`, `export_signatures`, `timestamp_seals`, `audit_log` y `platform_audit_log`. Aplica a **todos** los roles de base de datos y de aplicación, incluido `super_admin` (spec 00 §2.1).
 
 ```sql
 CREATE OR REPLACE FUNCTION khronos_forbid_mutation() RETURNS trigger
@@ -64,6 +110,7 @@ CREATE TRIGGER attendance_events_append_only
 --  que también cubre UPDATE y DELETE.)
 
 REVOKE UPDATE, DELETE, TRUNCATE ON attendance_events FROM khronos_app, khronos_platform, khronos_readonly;
+REVOKE DELETE, TRUNCATE ON employers FROM khronos_app, khronos_platform, khronos_readonly;
 GRANT SELECT, INSERT ON attendance_events TO khronos_app;
 ```
 
@@ -83,9 +130,18 @@ CREATE TABLE employers (
   retention_active_months          int  NOT NULL DEFAULT 12 CHECK (retention_active_months >= 12),
   retention_after_termination_months int NOT NULL DEFAULT 12 CHECK (retention_after_termination_months >= 12),
   geolocation_enabled              boolean NOT NULL DEFAULT false,
+  status                           text NOT NULL DEFAULT 'ACTIVE'
+                                   CHECK (status IN ('ACTIVE','SUSPENDED','ARCHIVED')),  -- spec 00 §2.1
+  status_reason                    text,                          -- motivo del último cambio de estado
+  status_changed_at_utc            timestamptz,
+  created_by_user_id               uuid REFERENCES users(id),     -- super_admin que dio de alta el tenant
   created_at                       timestamptz NOT NULL DEFAULT now(),
-  CHECK (rfc IS NOT NULL OR employer_registration IS NOT NULL)
+  updated_at                       timestamptz NOT NULL DEFAULT now(),
+  CHECK (rfc IS NOT NULL OR employer_registration IS NOT NULL),
+  CHECK (status = 'ACTIVE' OR status_reason IS NOT NULL)
 );
+CREATE INDEX ON employers (status);
+CREATE UNIQUE INDEX ON employers (rfc) WHERE rfc IS NOT NULL;
 
 CREATE TABLE workplaces (
   id                    uuid PRIMARY KEY,
@@ -197,6 +253,8 @@ CREATE TABLE incidents (
 );
 ```
 
+`created_by_user_id` referencia `users`; como `users` referencia `employers`, la migración crea primero ambas tablas y agrega esta FK después. Cada cambio de `status` se registra en `platform_audit_log` con su motivo (§4.6).
+
 Las tablas de organización (`employees`, `workplaces`, `shift_policies`, `incident_types`, políticas) admiten `UPDATE` de datos maestros (p. ej. cambio de puesto), pero cada cambio se registra en `audit_log` con valores anterior y nuevo **[DISEÑO]**. Las bajas son lógicas (`terminated_on`), nunca `DELETE`.
 
 ### 4.2 Identidades, dispositivos y sesiones
@@ -204,19 +262,42 @@ Las tablas de organización (`employees`, `workplaces`, `shift_policies`, `incid
 **[DISEÑO]** (detalle de autenticación en el [spec 02](02-api-y-autenticacion.md)).
 
 ```sql
-CREATE TABLE users (                          -- cuentas de acceso
+CREATE TABLE users (                          -- cuentas de acceso (plataforma y tenant)
   id             uuid PRIMARY KEY,
-  employer_id    uuid REFERENCES employers(id),  -- NULL solo para platform_admin
+  employer_id    uuid REFERENCES employers(id),  -- NULL solo para super_admin (alcance plataforma)
   employee_id    uuid,
   email          text,
   password_hash  text,                        -- Argon2id; NULL si usa otro mecanismo
-  role           text NOT NULL CHECK (role IN ('platform_admin','employer_admin','hr_reviewer','supervisor','employee')),
+  role           text NOT NULL CHECK (role IN ('super_admin','employer_admin','hr_reviewer','supervisor','employee')),
+  invited_by_user_id uuid REFERENCES users(id), -- p. ej. super_admin que dio de alta al primer employer_admin
   auth_mechanism text NOT NULL CHECK (auth_mechanism IN ('PASSWORD','MOBILE_DEVICE','VERIFICATION_CODE','DIGITAL_CERTIFICATE','PASSKEY','CARD')),
   active         boolean NOT NULL DEFAULT true,
   created_at     timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (employer_id, email)
+  UNIQUE (employer_id, email),
+  -- alcance plataforma vs tenant: super_admin sin tenant; todo rol de tenant con tenant
+  CONSTRAINT users_scope_chk CHECK (
+    (role = 'super_admin' AND employer_id IS NULL)
+    OR (role <> 'super_admin' AND employer_id IS NOT NULL)
+  )
 );
+-- UNIQUE (employer_id, email) no impide correos repetidos cuando employer_id es NULL
+CREATE UNIQUE INDEX users_platform_email_uq ON users (lower(email)) WHERE employer_id IS NULL;
 
+-- [DISEÑO] No se crea una tabla platform_users separada: users distingue el alcance con
+-- employer_id y el CHECK users_scope_chk. Las filas con role = 'super_admin' solo son
+-- visibles/administrables con app.current_scope = 'platform'; en alcance de tenant, RLS las oculta.
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE users FORCE ROW LEVEL SECURITY;
+CREATE POLICY users_scope ON users
+  USING (employer_id = NULLIF(current_setting('app.current_employer_id', true), '')::uuid
+         OR (current_setting('app.current_scope', true) = 'platform'
+             AND (employer_id IS NULL OR role = 'employer_admin')))
+  WITH CHECK (employer_id = NULLIF(current_setting('app.current_employer_id', true), '')::uuid
+         OR (current_setting('app.current_scope', true) = 'platform'
+             AND (role = 'super_admin' OR role = 'employer_admin')));
+```
+
+```sql
 CREATE TABLE user_scopes (                    -- centros de trabajo asignados a supervisor
   employer_id  uuid NOT NULL,
   user_id      uuid NOT NULL REFERENCES users(id),
@@ -481,6 +562,53 @@ CREATE TABLE idempotency_keys (
 );
 ```
 
+### 4.6 Bitácora de plataforma (modo Super Admin)
+
+**[DISEÑO: D3, D5]** Toda acción de `super_admin` queda registrada para no repudio **[LEGAL: STPS Novena No repudio]**.
+
+```sql
+CREATE TABLE platform_audit_log (             -- append-only
+  id                  uuid PRIMARY KEY,
+  actor_user_id       uuid REFERENCES users(id),   -- super_admin; NULL solo para bootstrap por CLI (actor SYSTEM)
+  actor_type          text NOT NULL DEFAULT 'SUPER_ADMIN' CHECK (actor_type IN ('SUPER_ADMIN','SYSTEM')),
+  action              text NOT NULL,          -- 'tenant.create', 'tenant.update', 'tenant.suspend', 'tenant.reactivate',
+                                              -- 'tenant.archive', 'tenant_admin.create', 'tenant_admin.activate',
+                                              -- 'tenant_admin.deactivate', 'support.view', 'support.export',
+                                              -- 'super_admin.bootstrap'
+  target_employer_id  uuid REFERENCES employers(id),
+  target_user_id      uuid REFERENCES users(id),   -- p. ej. employer_admin creado/desactivado
+  reason              text,                   -- obligatorio en suspend/reactivate/archive y support.*
+  metadata            jsonb NOT NULL DEFAULT '{}', -- p. ej. valores anterior/nuevo de status o configuración
+  request_id          text,
+  ip                  inet,
+  created_at_utc      timestamptz NOT NULL,
+  CHECK (action NOT IN ('tenant.suspend','tenant.reactivate','tenant.archive','support.view','support.export')
+         OR (reason IS NOT NULL AND length(trim(reason)) > 0)),
+  CHECK (actor_type = 'SYSTEM' OR actor_user_id IS NOT NULL)
+);
+CREATE INDEX ON platform_audit_log (target_employer_id, created_at_utc);
+CREATE INDEX ON platform_audit_log (actor_user_id, created_at_utc);
+
+CREATE TRIGGER platform_audit_log_append_only
+  BEFORE UPDATE OR DELETE OR TRUNCATE ON platform_audit_log
+  FOR EACH STATEMENT EXECUTE FUNCTION khronos_forbid_mutation();
+REVOKE UPDATE, DELETE, TRUNCATE ON platform_audit_log FROM khronos_app, khronos_platform, khronos_readonly;
+GRANT SELECT, INSERT ON platform_audit_log TO khronos_app, khronos_platform;
+-- (RLS limita lectura y escritura a app.current_scope = 'platform'; la API usa el pool khronos_app) 
+```
+
+- `metadata` no guarda contraseñas, tokens ni invitaciones en claro.
+- La acción de plataforma y su fila en `platform_audit_log` se escriben en la **misma transacción**: si no se puede auditar, la acción no se confirma.
+- `audit_log` sigue siendo la bitácora de cada tenant; las acciones de soporte de `super_admin` dentro de un tenant se registran además en el `audit_log` de ese tenant con `actor_type = 'PLATFORM'`.
+
+### 4.7 Bootstrap del primer `super_admin`
+
+**[DISEÑO]**
+- Comando de CLI en el mismo binario: `khronos bootstrap-super-admin`. Lee el correo y la contraseña inicial de variables de entorno (`KHRONOS_BOOTSTRAP_SUPERADMIN_EMAIL`, `KHRONOS_BOOTSTRAP_SUPERADMIN_PASSWORD`) o de un archivo montado (`KHRONOS_BOOTSTRAP_SUPERADMIN_PASSWORD_FILE`).
+- **Nunca** hay contraseñas ni usuarios por defecto en el repositorio, en migraciones ni en la imagen Docker.
+- Es idempotente y solo crea la cuenta si no existe ningún `super_admin`; si ya existe, termina sin cambios. Inserta `role = 'super_admin'`, `employer_id = NULL`, hash Argon2id, y registra `super_admin.bootstrap` en `platform_audit_log` con `actor_type = 'SYSTEM'`.
+- La contraseña inicial debe cambiarse en el primer inicio de sesión; no se imprime en logs.
+
 `signing_keys` y `refresh_sessions` no guardan secretos privados ni tokens en claro (solo hashes o llaves públicas).
 
 ## 5. Cadena de hashes SHA-256
@@ -561,6 +689,6 @@ El servidor calcula:
 
 ## 9. Migraciones
 
-- Una migración goose por bloque lógico: roles y funciones → organización → identidades → ledger → ajustes/aclaraciones → proyecciones → exportaciones/sellos/auditoría/idempotencia → RLS y permisos → semillas.
+- Una migración goose por bloque lógico: roles y funciones → organización → identidades → ledger → ajustes/aclaraciones → proyecciones → exportaciones/sellos/auditoría/idempotencia → bitácora de plataforma → RLS y permisos (incluye `app.current_scope`) → semillas. El primer `super_admin` **no** se crea en migraciones (§4.7).
 - Las semillas de catálogos (`incident_types` del sistema, `employer_dispute_policies` por defecto) se insertan al crear cada empleador.
-- sqlc: consultas parametrizadas siempre con `employer_id` además de RLS (defensa en profundidad).
+- sqlc: consultas de tenant parametrizadas siempre con `employer_id` además de RLS (defensa en profundidad). Las consultas de plataforma sobre datos de tenant también llevan un `employer_id` concreto.

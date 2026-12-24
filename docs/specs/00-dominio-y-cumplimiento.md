@@ -1,7 +1,7 @@
 # Spec 00 — Dominio y cumplimiento
 
 **Proyecto:** Khronos — Registro Electrónico de la Jornada Laboral (México 2027)
-**Estado:** listo para implementación (decisiones D1–D9 cerradas, ver [`../decisiones-pendientes.md`](../decisiones-pendientes.md))
+**Estado:** listo para implementación (decisiones D1–D9 cerradas, más el modo Super Admin registrado en D3; ver [`../decisiones-pendientes.md`](../decisiones-pendientes.md))
 **Fuentes legales:** [`../normativa/lft-2026-05-01.txt`](../normativa/lft-2026-05-01.txt), [`../normativa/stps-2026-12-16.txt`](../normativa/stps-2026-12-16.txt), [`../normativa/matriz-cumplimiento.md`](../normativa/matriz-cumplimiento.md)
 
 ## 0. Convenciones de este paquete de specs
@@ -18,7 +18,7 @@
 
 | Spec | Contenido |
 |---|---|
-| `00-dominio-y-cumplimiento.md` | Este documento: dominio, datos obligatorios, reglas LFT, alcance, incidencias, acuerdos, retención y aclaraciones |
+| `00-dominio-y-cumplimiento.md` | Este documento: dominio, jerarquía con modo Super Admin, datos obligatorios, reglas LFT, alcance, incidencias, acuerdos, retención y aclaraciones |
 | [`01-modelo-datos-y-ledger.md`](01-modelo-datos-y-ledger.md) | Esquema PostgreSQL, RLS, ledger append-only, cadena de hashes, sellado de tiempo, zonas horarias |
 | [`02-api-y-autenticacion.md`](02-api-y-autenticacion.md) | API `/v1` con chi + Huma v2, autenticación, RBAC, contratos de endpoints |
 | [`03-clientes-y-modalidades.md`](03-clientes-y-modalidades.md) | `web-admin/` (Svelte 5) y `app/` (Flutter), modalidades, offline, reloj del dispositivo, biometría local |
@@ -33,18 +33,53 @@ Khronos es un monorepo con tres proyectos independientes (`backend/`, `web-admin
 
 ## 2. Jerarquía y entidades del dominio
 
-Jerarquía **[DISEÑO: D3]**: `employer → workplace → employee`. La entidad `workplace` existe porque la norma define "centro de trabajo" (STPS Segunda II) y la excepción de microempresas se mide por centro de trabajo, "centros de trabajo que empleen de 1 a 10 personas trabajadoras" (STPS Quinta I).
+Jerarquía de 4 niveles **[DISEÑO: D3]**:
+
+```
+Plataforma (super_admin) → Tenant / Empleador (employer) → Centro de trabajo (workplace) → Persona trabajadora (employee)
+```
+
+El nivel **Plataforma** lo opera el rol `super_admin`, que crea y administra los tenants (`employers`) y, desde cada tenant, la jerarquía completa hacia abajo (detalle en §2.1). La entidad `workplace` existe porque la norma define "centro de trabajo" (STPS Segunda II) y la excepción de microempresas se mide por centro de trabajo, "centros de trabajo que empleen de 1 a 10 personas trabajadoras" (STPS Quinta I).
 
 | Entidad (tabla) | Qué representa | Atributos clave | Origen |
 |---|---|---|---|
-| `employer` (`employers`) | Persona empleadora o razón social | `legal_name`, `rfc`, `employer_registration` (registro patronal) | Datos: **[LEGAL: STPS Cuarta II]** ("Nombre de la persona empleadora o razón social, según su naturaleza jurídica, Registro Federal de Contribuyentes o registro patronal"). Multi-tenant: **[DISEÑO: D3]** |
+| `employer` (`employers`) | Tenant: persona empleadora o razón social | `legal_name`, `rfc`, `employer_registration` (registro patronal), `status` (`ACTIVE`/`SUSPENDED`/`ARCHIVED`) | Datos: **[LEGAL: STPS Cuarta II]** ("Nombre de la persona empleadora o razón social, según su naturaleza jurídica, Registro Federal de Contribuyentes o registro patronal"). Multi-tenant: **[DISEÑO: D3]** |
 | `workplace` (`workplaces`) | Centro de trabajo **[LEGAL: STPS Segunda II]** | `name`, `timezone` (IANA), `offline_enabled`, `size_band` | Zona horaria y política offline: **[DISEÑO]** |
 | `employee` (`employees`) | Persona trabajadora | `full_name`, `curp`, `position` (puesto o categoría), `workplace_id`, `hired_on`, `terminated_on` | Datos: **[LEGAL: STPS Cuarta III]** ("Nombre de la persona trabajadora, Clave Única de Registro de Población, puesto o categoría") |
 | `shift_policy` (`shift_policies`) | Tipo y distribución de jornada de una persona trabajadora o grupo | `shift_kind` (`DAY`/`NIGHT`/`MIXED`), `daily_ordinary_minutes`, `weekly_distribution`, `business_day_cutoff` | Tipo de jornada: **[LEGAL: LFT art. 61]**; distribución: **[LEGAL: LFT art. 58, segundo párrafo]**; modelo concreto: **[DISEÑO]** |
 | `incident_type` (`incident_types`) | Tipo del catálogo de incidencias | `code`, `name`, `is_system`, `active` | Catálogo abierto: **[LEGAL: STPS Segunda VIII]**; extensibilidad por tenant: **[DISEÑO]** |
 | `agreement_evidence` (`employee_agreements`) | Evidencia del acuerdo o contrato sobre el uso del sistema | `kind`, `signed_on`, `document_sha256`, `storage_ref` | **[LEGAL: LFT art. 132 XXXIV, párr. 3; STPS Décima Primera I]**; formato: **[DISEÑO]** |
 
-Entidades operativas (definidas en el [spec 01](01-modelo-datos-y-ledger.md)): `attendance_events` (ledger), `attendance_adjustments`, `incidents`, `disputes`, `dispute_events`, `workday_summaries`, `export_batches`, `export_signatures`, `audit_log`, `idempotency_keys`.
+Entidades operativas (definidas en el [spec 01](01-modelo-datos-y-ledger.md)): `attendance_events` (ledger), `attendance_adjustments`, `incidents`, `disputes`, `dispute_events`, `workday_summaries`, `export_batches`, `export_signatures`, `audit_log`, `idempotency_keys`, `platform_audit_log`.
+
+Identidades: `users` guarda tanto las cuentas de plataforma (rol `super_admin`, sin `employer_id`) como las cuentas de cada tenant (`employer_admin`, `hr_reviewer`, `supervisor`, `employee`) (spec 01 §4.2).
+
+### 2.1 Modo Super Admin (plataforma)
+
+**[DISEÑO: D3]** El **modo Super Admin** es el nivel superior de la jerarquía. Lo ejerce una cuenta con rol `super_admin`, que **no pertenece a ningún tenant**. La norma no define roles de administración de plataforma; este modo es una decisión de diseño para operar Khronos como servicio multi-tenant.
+
+Responsabilidades:
+
+| # | Responsabilidad | Detalle |
+|---|---|---|
+| 1 | Alta de tenants | Crear `employers` con sus datos fiscales/legales (`legal_name`, `rfc` o `employer_registration`, STPS Cuarta II), configuración inicial (retención D7, política de aclaraciones D6, geolocalización) y estado inicial `ACTIVE`. Al crear el tenant se siembran sus catálogos base y su `ledger_heads` |
+| 2 | Administradores iniciales del tenant | Dar de alta / invitar al primer `employer_admin` (*bootstrap* de la cuenta del tenant) y activar o desactivar `employer_admin`. A partir de ahí, el `employer_admin` administra su jerarquía hacia abajo (centros de trabajo, personas, cuentas) |
+| 3 | Métricas operativas por tenant | Consultar conteos por tenant: centros de trabajo, personas trabajadoras activas, estado del tenant, último evento registrado y estado de retención. Solo agregados: no se exponen nombres, CURP ni registros de jornada |
+| 4 | Suspender y reactivar tenants | Cambiar `employers.status` entre `ACTIVE`, `SUSPENDED` y `ARCHIVED`, siempre con motivo |
+| 5 | Soporte de solo lectura (opcional) | Entrar en vista de soporte acotada a **un** tenant, con motivo obligatorio y registro auditable |
+| 6 | Auditoría de plataforma | Consultar `platform_audit_log` |
+
+Estados del tenant (`employers.status`) **[DISEÑO]**:
+
+| Estado | Efecto |
+|---|---|
+| `ACTIVE` | Operación normal |
+| `SUSPENDED` | Bloquea **nuevos fichajes en línea** y la **operación normal de escritura** del tenant (altas/ediciones de configuración, personas, centros, incidencias, aclaraciones, ajustes, usuarios, dispositivos). Conserva intactos todos sus registros históricos y permite la **exportación de cumplimiento STPS** (por roles del tenant con permiso de exportación, o por `super_admin` en vista de soporte). Los **registros alternativos capturados offline antes de la suspensión** se incorporan al sincronizar, marcados `requires_review` con `TENANT_SUSPENDED_SYNC`, porque no se puede descartar un registro **[LEGAL: STPS Séptima VI; Segunda VII]** **[SUPUESTO]** |
+| `ARCHIVED` | Igual que `SUSPENDED`, y además las cuentas del tenant no pueden iniciar sesión; solo `super_admin` puede consultar métricas y generar la exportación de cumplimiento. Nada se borra |
+
+Fundamento de conservación y entrega en tenants suspendidos o archivados: el registro debe resguardarse por lo menos durante el último año y un año después de extinguida la relación laboral **[LEGAL: STPS Octava]**, y proporcionarse a la autoridad cuando lo requiera **[LEGAL: STPS Tercera, segundo párrafo; LFT art. 132 XXXIV, párr. 1]**. Una suspensión comercial o administrativa del tenant **nunca** puede traducirse en borrar, ocultar o impedir la exportación de sus registros.
+
+**Límite duro no negociable:** ni siquiera `super_admin` puede ejecutar `UPDATE` o `DELETE` sobre `attendance_events`, `attendance_adjustments`, `dispute_events`, `audit_log` ni `platform_audit_log` **[LEGAL: STPS Segunda VII]** implementado con triggers y permisos de BD que aplican a todos los roles **[DISEÑO]** (spec 01 §3). `super_admin` tampoco mezcla datos operativos de varios tenants en una misma consulta (spec 01 §2.1).
 
 ## 3. Datos obligatorios del registro (STPS Cuarta)
 
@@ -262,6 +297,7 @@ Toda corrección derivada de una aclaración es un **ajuste nuevo trazable** que
 | Exportación JSON/CSV y PDF | STPS Séptima V | 04 |
 | Autenticidad, integridad, confidencialidad, no repudio | STPS Novena | 01, 04 |
 | Consulta y aclaración | STPS Sexta | 04 |
-| Conservación | STPS Octava | 01, 04 |
+| Conservación | STPS Octava | 00 (§2.1 tenants suspendidos), 01, 04 |
+| Modo Super Admin y jerarquía de plataforma | Diseño (D3) | 00, 01, 02, 03, 05 |
 | Presencial y teletrabajo | STPS Décima Primera II | 03 |
 | Límites de jornada | LFT arts. 58, 59, 61, 66, 68, 69, 71 y transitorios | 00, 01, 05 |

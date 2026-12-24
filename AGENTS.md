@@ -35,7 +35,7 @@ Especificaciones: `docs/specs/00-dominio-y-cumplimiento.md`, `01-modelo-datos-y-
 
 ### `backend/` (Go)
 - Router `chi/v5` + `Huma v2`; acceso a datos con `pgx/v5` + `sqlc` (SQL explícito, sin ORM); migraciones `goose`.
-- Toda petición de tenant abre transacción y fija `app.current_employer_id` con `set_config(..., true)` a partir del token. La conexión de la API usa un rol sin `BYPASSRLS` y que no es dueño de las tablas.
+- Toda petición de tenant abre transacción y fija `app.current_scope = 'tenant'` y `app.current_employer_id` con `set_config(..., true)` a partir del token. Las peticiones `/v1/platform/...` de `super_admin` fijan `app.current_scope = 'platform'`; los datos de tenant siempre exigen un `employer_id` concreto, también para `super_admin`. La conexión de la API usa un rol sin `BYPASSRLS` y que no es dueño de las tablas.
 - Las consultas filtran además por `employer_id` (defensa en profundidad).
 - La hora oficial de los eventos la asigna el reloj del servidor (`internal/platform`), nunca el cliente.
 - Errores en RFC 9457 `application/problem+json`.

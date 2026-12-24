@@ -6,7 +6,7 @@ Decisiones acordadas con Galileo para los specs `docs/specs/00` a `05`. Cada dec
 |---|---|---|
 | D1 | Nombre del proyecto/repo y namespace en GitLab | Resuelta (Khronos; repo actual `grokbot/registro-jornada-laboral`) |
 | D2 | Stack backend y base de datos | Resuelta (Go + chi + Huma v2 + PostgreSQL + pgx/v5 + sqlc + goose) |
-| D3 | Arquitectura multi-tenant y modelo de centros de trabajo | Resuelta (multi-tenant con `employer_id` + RLS) |
+| D3 | Arquitectura multi-tenant y modelo de centros de trabajo | Resuelta (multi-tenant con `employer_id` + RLS; modo Super Admin para administrar tenants) |
 | D4 | Frontend / clientes del MVP | Resuelta (Svelte 5 + Vite + TS para Admin; Flutter Android/iOS/Web para Empleados/Kiosco) |
 | D5 | Estrategia de no repudio e integridad | Resuelta (hash chain + firma + sellado de tiempo) |
 | D6 | Política por defecto de la ventana de aclaraciones | Resuelta (15 días por defecto, configurable) |
@@ -31,6 +31,12 @@ Decisiones acordadas con Galileo para los specs `docs/specs/00` a `05`. Cada dec
 
 - **Decisión (2026-12-23):** **Multi-tenant desde el día 1** (aunque inicialmente opere con un solo empleador).
 - **Aislamiento y jerarquía:** base de datos compartida en PostgreSQL con `employer_id` obligatorio y Row-Level Security (RLS); jerarquía `empleador → centro de trabajo → trabajador` para soportar exenciones y conteo por centro de trabajo (STPS Segunda II y Quinta I).
+- **Modo Super Admin (2026-12-23, solicitado por Galileo):** se agrega el nivel **Plataforma** por encima de los tenants. Jerarquía completa de 4 niveles: `Plataforma (super_admin) → Tenant / Empleador (employer) → Centro de trabajo (workplace) → Persona trabajadora (employee)`.
+  - El rol se llama `super_admin` en todos los specs (sustituye a la denominación anterior de rol de plataforma).
+  - `super_admin` da de alta tenants con sus datos y estado (`ACTIVE`, `SUSPENDED`, `ARCHIVED`), crea/invita/desactiva sus `employer_admin`, consulta métricas agregadas por tenant, suspende o reactiva tenants y puede entrar en soporte de solo lectura sobre un tenant con motivo obligatorio.
+  - Un tenant suspendido bloquea nuevos fichajes y la operación normal, pero conserva intactos sus registros y permite la exportación de cumplimiento STPS.
+  - Toda acción de `super_admin` queda en `platform_audit_log` (append-only). Ni `super_admin` puede modificar o borrar el ledger ni las bitácoras.
+  - Detalle en specs 00 §2.1, 01 §2.1/§4.6/§4.7, 02 §4.5, 03 §2.3, 04 §4.6 y 05 §1.9.
 
 ## D4. Frontend / clientes del MVP
 

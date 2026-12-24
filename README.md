@@ -31,7 +31,7 @@ Detalle en [`docs/decisiones-pendientes.md`](docs/decisiones-pendientes.md).
 |---|---|
 | D1 | Producto **Khronos** (repositorio actual `grokbot/registro-jornada-laboral`) |
 | D2 | Backend **Go + PostgreSQL**: `chi/v5` + `Huma v2` (OpenAPI 3.1, validación, RFC 9457), `pgx/v5` + `sqlc`, `goose` |
-| D3 | Multi-tenant desde el día 1: BD compartida con `employer_id` + Row-Level Security; jerarquía `employer → workplace → employee` |
+| D3 | Multi-tenant desde el día 1: BD compartida con `employer_id` + Row-Level Security; jerarquía `Plataforma (super_admin) → employer → workplace → employee` con modo Super Admin para administrar tenants |
 | D4 | **Web Admin** en Svelte 5 + Vite + TypeScript; **app del empleado y kiosco** en Flutter (Android, iOS, Web) |
 | D5 | Cadena de hashes SHA-256 + firma digital y checksum en exportaciones + sellado de tiempo |
 | D6 | Aclaraciones: 15 días por defecto, configurable por empleador |
@@ -84,7 +84,7 @@ khronos/
 | [`docs/specs/00-dominio-y-cumplimiento.md`](docs/specs/00-dominio-y-cumplimiento.md) | Entidades del dominio, datos obligatorios (STPS Cuarta), reglas LFT 2026–2030, calendario y exenciones, incidencias, acuerdos, retención y aclaraciones |
 | [`docs/specs/01-modelo-datos-y-ledger.md`](docs/specs/01-modelo-datos-y-ledger.md) | Esquema PostgreSQL, RLS, ledger append-only, cadena de hashes SHA-256, sellado de tiempo, zonas horarias |
 | [`docs/specs/02-api-y-autenticacion.md`](docs/specs/02-api-y-autenticacion.md) | API `/v1` con chi + Huma v2, autenticación, RBAC, idempotencia, endpoints, clientes generados |
-| [`docs/specs/03-clientes-y-modalidades.md`](docs/specs/03-clientes-y-modalidades.md) | Web admin (Svelte 5), app Flutter, modalidades, kiosco, cola offline, manipulación de reloj, biometría local |
+| [`docs/specs/03-clientes-y-modalidades.md`](docs/specs/03-clientes-y-modalidades.md) | Web admin (Svelte 5, incluye Modo Super Admin), app Flutter, modalidades, kiosco, cola offline, manipulación de reloj, biometría local |
 | [`docs/specs/04-portal-aclaraciones-y-exportacion.md`](docs/specs/04-portal-aclaraciones-y-exportacion.md) | Consulta del trabajador, aclaraciones y ventana configurable, documentos STPS firmados, retención y respaldo |
 | [`docs/specs/05-pruebas-e-invariantes.md`](docs/specs/05-pruebas-e-invariantes.md) | Invariantes, pruebas automatizadas por capa e hitos de implementación |
 

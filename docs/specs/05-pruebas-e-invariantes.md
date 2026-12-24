@@ -13,9 +13,10 @@ Las pruebas de este spec son **obligatorias antes de cualquier merge a `main` o 
 | INV-01 | Con `khronos_app`: `UPDATE attendance_events SET occurred_at_utc = ...` | Error (permiso denegado) |
 | INV-02 | Con `khronos_owner`: `UPDATE` y `DELETE` sobre `attendance_events` | Excepción del trigger `khronos_forbid_mutation` |
 | INV-03 | `TRUNCATE attendance_events` | Falla |
-| INV-04 | Repetir INV-01..03 para `attendance_adjustments`, `dispute_events`, `export_signatures`, `timestamp_seals`, `audit_log` | Falla siempre |
+| INV-04 | Repetir INV-01..03 para `attendance_adjustments`, `dispute_events`, `export_signatures`, `timestamp_seals`, `audit_log`, `platform_audit_log` | Falla siempre |
 | INV-05 | `DELETE` de `employees` o `employers` con eventos asociados | Falla por FK `RESTRICT` / permisos |
 | INV-06 | Tras un intento fallido, la fila original y su `event_hash` no cambian | Idénticos |
+| INV-07 | Con `khronos_platform` y con sesión `app.current_scope = 'platform'`: `UPDATE`/`DELETE` sobre `attendance_events`, `attendance_adjustments`, `audit_log` y `platform_audit_log` | Falla por permisos o por el trigger `khronos_forbid_mutation` |
 
 ### 1.2 Idempotencia
 
@@ -51,6 +52,13 @@ Las pruebas de este spec son **obligatorias antes de cualquier merge a `main` o 
 | RLS-06 | Verificar que `khronos_app` no tiene `BYPASSRLS` ni es dueño de tablas | Confirmado en `pg_roles`/`pg_class` |
 | RLS-07 | Reutilizar conexión del pool tras una petición de A para una de B | No aparecen datos de A |
 | RLS-08 | API: pedir `GET /v1/employees/{id}` de B con token de A | `404` |
+| RLS-09 | `super_admin` con `app.current_scope = 'platform'` y sin `app.current_employer_id`: `SELECT` sobre `attendance_events`, `workday_summaries`, `disputes`, `employees` | 0 filas; ningún dato de tenant visible |
+| RLS-10 | `super_admin` en vista de soporte de A: `SELECT * FROM attendance_events` sin `WHERE` | Solo filas de A |
+| RLS-11 | Token de rol de tenant intenta operar con `app.current_scope = 'platform'` (p. ej. encabezado manipulado) | El alcance se deriva del rol verificado; tablas de plataforma no administrables |
+| RLS-12 | Rol de tenant: `SELECT` sobre `platform_audit_log` o sobre filas `users` con `role = 'super_admin'` | 0 filas |
+| RLS-13 | `employer_admin` intenta `UPDATE employers SET status = 'ACTIVE'` o cambiar `created_by_user_id` de su tenant | Rechazado por `employers_protect_platform_fields` |
+| RLS-14 | Insertar `users` con `role = 'super_admin'` y `employer_id` no nulo, o rol de tenant con `employer_id` nulo | Falla por `users_scope_chk` |
+| RLS-15 | Dos `super_admin` con el mismo correo (distinta capitalización) | Falla por `users_platform_email_uq` |
 
 ### 1.5 Sincronización offline y manipulación de reloj
 
@@ -123,7 +131,40 @@ Pruebas unitarias de función pura, con tabla de casos:
 | EXP-08 | Descarga registrada | Fila en `audit_log` |
 | EXP-09 | PDF legible | Texto extraíble contiene los campos obligatorios (prueba con extractor de texto) |
 
-### 1.9 Tiempo del servidor
+### 1.9 Modo Super Admin y ciclo de vida de tenants
+
+| ID | Prueba | Resultado esperado |
+|---|---|---|
+| SA-01 | `employer_admin`, `hr_reviewer`, `supervisor`, `employee` llaman cualquier endpoint `/v1/platform/...` | `403 FORBIDDEN` (RFC 9457) |
+| SA-02 | Sin sesión, llamar `/v1/platform/...` | `401 UNAUTHENTICATED` |
+| SA-03 | `super_admin` llama rutas operativas de tenant (`/v1/attendance/events`, `/v1/employees`) fuera de soporte | `403` |
+| SA-04 | `super_admin` crea tenant con `initial_admin` | `201`; tenant `ACTIVE` con `created_by_user_id`; catálogos base, política D6 y `ledger_heads` sembrados; `employer_admin` invitado; fila `tenant.create` en `platform_audit_log` |
+| SA-05 | Alta sin `legal_name`, o sin `rfc` y sin `employer_registration` | `422 VALIDATION_ERROR` |
+| SA-06 | Alta con `rfc` ya existente | `409` |
+| SA-07 | `GET /v1/platform/employers` con filtros `status`, `rfc`, `legal_name` y paginación por cursor | Solo tenants que cumplen el filtro; `next_cursor` correcto |
+| SA-08 | `GET /v1/platform/employers/{id}` | Detalle y `metrics` agregadas; sin nombres ni CURP de personas |
+| SA-09 | Suspender tenant con `reason` y luego reactivar | `status` `SUSPENDED` → `ACTIVE`; `tenant.suspend` y `tenant.reactivate` en `platform_audit_log` con actor, motivo y fecha |
+| SA-10 | Cambiar `status` sin `reason` | `422 REASON_REQUIRED`; sin cambio |
+| SA-11 | Transición no permitida (p. ej. `ARCHIVED → SUSPENDED`) | `409 INVALID_TENANT_STATUS_TRANSITION` |
+| SA-12 | Crear, desactivar y reactivar `employer_admin` de un tenant | Estados correctos; `tenant_admin.create` / `tenant_admin.deactivate` / `tenant_admin.activate` auditados; el admin desactivado no puede iniciar sesión |
+| SA-13 | Toda escritura de plataforma queda auditada | Si falla la inserción en `platform_audit_log`, la acción completa se revierte |
+| SA-14 | `super_admin` intenta `UPDATE`/`DELETE` de `attendance_events`, `attendance_adjustments` o `platform_audit_log` (por API no existe endpoint; por BD con el rol de la API) | Rechazado; filas y hashes intactos |
+| SA-15 | Abrir vista de soporte sin `reason` | `422 REASON_REQUIRED` |
+| SA-16 | Vista de soporte con `reason` | Lecturas solo del tenant indicado; `support.view` en `platform_audit_log` y `audit_log` del tenant (`actor_type = 'PLATFORM'`) |
+| SA-17 | Escritura en vista de soporte (p. ej. ajuste o edición de persona) | `403 SUPPORT_READ_ONLY` o rechazada por transacción de solo lectura |
+| SA-18 | `khronos bootstrap-super-admin` sin variables de entorno | Falla con mensaje claro; no crea cuenta |
+| SA-19 | `khronos bootstrap-super-admin` con variables; ejecutarlo una segunda vez | Primera: crea `super_admin` con `employer_id` nulo y `super_admin.bootstrap` (`actor_type = 'SYSTEM'`); segunda: sin cambios. La contraseña no aparece en logs |
+| SA-20 | Buscar contraseñas o usuarios por defecto en el repositorio y migraciones | Ninguno |
+| SUS-01 | Tenant `SUSPENDED`: `POST /v1/attendance/events` | `403` con `type` `.../tenant-suspended` y `code: TENANT_SUSPENDED`; sin fila nueva |
+| SUS-02 | Tenant `SUSPENDED`: escrituras operativas (personas, centros, incidencias, aclaraciones, ajustes, usuarios) | `403 TENANT_SUSPENDED` |
+| SUS-03 | Tenant `SUSPENDED`: lecturas históricas, `verify-chain` y `POST /v1/exports/stps` por `employer_admin` | Permitido; exportación verificable |
+| SUS-04 | Tenant `SUSPENDED`: `batch-sync` con registros capturados offline antes de suspender | Incorporados con `requires_review = true` y `TENANT_SUSPENDED_SYNC`; ninguno descartado |
+| SUS-05 | Integridad tras suspender y reactivar | `verify-chain` válido; conteo de eventos y ajustes idéntico antes y después |
+| SUS-06 | Tenant `ARCHIVED`: login de cuentas del tenant | `403 TENANT_ARCHIVED` |
+| SUS-07 | Tenant `ARCHIVED`: `super_admin` genera exportación de cumplimiento con `reason` | Lote generado y firmado; `issuer.generated_by_role = 'super_admin'`; `support.export` auditado |
+| SUS-08 | `DELETE` de `employers` | Rechazado por permisos/FK; archivar es el único cierre |
+
+### 1.10 Tiempo del servidor
 
 | ID | Prueba | Resultado esperado |
 |---|---|---|
@@ -151,11 +192,11 @@ Reglas:
 
 | Hito | Entregable | Criterio de terminado |
 |---|---|---|
-| **1. Esquema + RLS + ledger + hash chain** | `backend/` base, migraciones goose, roles, RLS, triggers append-only, `internal/ledger`, cadena de hashes | INV-*, IDEMP-* (a nivel repositorio), HASH-*, RLS-* en verde |
+| **1. Esquema + RLS + ledger + hash chain** | `backend/` base, migraciones goose, roles, RLS (incluye `app.current_scope`), triggers append-only, `platform_audit_log`, bootstrap de `super_admin`, `internal/ledger`, cadena de hashes | INV-*, IDEMP-* (a nivel repositorio), HASH-*, RLS-*, SA-18..SA-20 en verde |
 | **2. Motor LFT + resúmenes** | `internal/compliance`, `workday_summaries` reconstruible, ajustes | LFT-*, DIS-01, DIS-02 en verde |
-| **3. API Huma + OpenAPI** | `/v1` organización, auth, RBAC, fichaje, batch-sync; `contracts/openapi.json` | Pruebas de API, OFF-*, TIME-*, contrato en verde |
+| **3. API Huma + OpenAPI** | `/v1` organización, auth, RBAC, `/v1/platform/...` (Super Admin), estados de tenant, fichaje, batch-sync; `contracts/openapi.json` | Pruebas de API, OFF-*, TIME-*, SA-01..SA-17, SUS-*, contrato en verde |
 | **4. Aclaraciones + exportaciones firmadas** | `internal/disputes`, `internal/exports`, firma Ed25519, sellos, verificación | DIS-*, RET-*, EXP-* en verde |
-| **5. `web-admin/` Svelte 5** | Pantallas del spec 03 §2.2, cliente TS generado | `svelte-check`, unitarias y build en verde |
+| **5. `web-admin/` Svelte 5** | Pantallas del spec 03 §2.2 y Modo Super Admin §2.3, cliente TS generado | `svelte-check`, unitarias y build en verde |
 | **6. `app/` Flutter + offline** | App Android/iOS/Web, kiosco, cola offline, detección de reloj, biometría local | `flutter test` y pruebas de cola en verde |
 | **7. Docker multi-stage + e2e** | `Dockerfile`, `docker-compose.yml` con PostgreSQL, estáticos embebidos, respaldos documentados | Imagen arranca, migraciones aplican, e2e completo en verde |
 

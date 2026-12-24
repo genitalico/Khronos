@@ -10,7 +10,7 @@ Convenciones de origen: **[LEGAL]**, **[DISEÑO]**, **[SUPUESTO]** (ver spec 00,
 
 | Cliente | Carpeta | Tecnología | Usuarios |
 |---|---|---|---|
-| Panel Web Admin | `web-admin/` | Svelte 5 + Vite + TypeScript | `employer_admin`, `hr_reviewer`, `supervisor` |
+| Panel Web Admin (incluye Modo Super Admin) | `web-admin/` | Svelte 5 + Vite + TypeScript | `super_admin`, `employer_admin`, `hr_reviewer`, `supervisor` |
 | App del empleado y kiosco | `app/` | Flutter (Android, iOS, Web) | `employee`, `kiosk_device` |
 
 Ambos consumen la misma API `/v1` mediante clientes generados desde `contracts/openapi.json` (spec 02 §7). El sistema debe cubrir captura de entrada y salida, generación de incidencias y consulta **[LEGAL: STPS Décima Primera III]**, y la consulta por la persona trabajadora **[LEGAL: STPS Sexta]**.
@@ -48,6 +48,27 @@ Ambos consumen la misma API `/v1` mediante clientes generados desde `contracts/o
 | Dispositivos | `/dispositivos` | Registrar kioscos, revocar dispositivos | `employer_admin` |
 
 Las alertas de topes LFT mostradas son las de spec 00 §4.6: `DAILY_12H_LIMIT_EXCEEDED`, `OVERTIME_DAILY_DISTRIBUTION_EXCEEDED`, `OVERTIME_DAYS_EXCEEDED`, `OVERTIME_WEEKLY_LIMIT_EXCEEDED`, `WEEKLY_REST_MISSING`. Las alertas **no** bloquean el registro **[DISEÑO]**.
+
+### 2.3 Modo Super Admin en `web-admin/`
+
+**[DISEÑO: D3, D4]** El mismo proyecto `web-admin/` (Svelte 5) incluye el **Modo Super Admin** bajo rutas `/platform/...`, separadas del panel operativo de cada tenant (rutas del panel de tenant, §2.2). Solo el rol `super_admin` puede entrar; si un rol de tenant navega a `/platform/...`, la SPA lo redirige a su panel y la API responde `403` (spec 02 §4.5). Tras iniciar sesión, `super_admin` llega a `/platform/tenants`.
+
+| Pantalla | Ruta SPA | Funciones | Roles |
+|---|---|---|---|
+| Consola de Tenants | `/platform/tenants` | Lista paginada con búsqueda por RFC o razón social y filtro por estado (`ACTIVE`, `SUSPENDED`, `ARCHIVED`); indicadores de estado con color y texto | `super_admin` |
+| Alta guiada de tenant | `/platform/tenants/nuevo` | Asistente: 1) datos fiscales/legales (`legal_name`, RFC o registro patronal), 2) configuración inicial (retención D7, geolocalización), 3) primer `employer_admin` (correo de invitación, opcional), 4) resumen y confirmación → `POST /v1/platform/employers` | `super_admin` |
+| Detalle de tenant | `/platform/tenants/:employer` | Datos, estado, motivo y fecha del último cambio de estado, contadores operativos agregados (centros, personas activas, administradores activos, último registro, retención); acciones suspender / reactivar / archivar con **motivo obligatorio** y confirmación explícita | `super_admin` |
+| Administradores del tenant | `/platform/tenants/:employer/admins` | Listar, invitar/crear y activar/desactivar `employer_admin` | `super_admin` |
+| Vista de soporte | `/platform/tenants/:employer/soporte` | Solo lectura de los datos del tenant, tras capturar motivo obligatorio; permite generar/descargar la exportación de cumplimiento STPS | `super_admin` |
+| Bitácora de plataforma | `/platform/auditoria` | Visor de `platform_audit_log` con filtros por actor, acción, tenant y rango de fechas | `super_admin` |
+
+Indicadores visuales:
+- Una **barra superior distintiva** (color propio y etiqueta "Modo Super Admin · Plataforma") visible en todas las rutas `/platform/...`.
+- En la vista de soporte, una **franja persistente** "Soporte de solo lectura · Tenant: <razón social> · Motivo: <motivo>" con botón "Salir de soporte" y tiempo restante de la sesión de soporte.
+- En el panel del tenant, si el tenant está `SUSPENDED` o `ARCHIVED`, un aviso visible indica el estado y que la operación de escritura está bloqueada pero la consulta y exportación siguen disponibles.
+- La consola no muestra datos personales de personas trabajadoras; solo contadores agregados.
+
+La app Flutter (`app/`) no tiene modo Super Admin. Si el tenant está suspendido, la pantalla de fichaje muestra el aviso correspondiente al recibir `403 TENANT_SUSPENDED`; los elementos ya encolados offline se sincronizan y quedan marcados para revisión (spec 02 §1.1.1).
 
 ## 3. App del empleado y kiosco (`app/`)
 
