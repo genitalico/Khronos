@@ -4,7 +4,7 @@ Decisiones por acordar con Galileo antes de redactar los specs `docs/specs/00` a
 
 | ID | Decisión | Estado |
 |---|---|---|
-| D1 | Nombre del proyecto/repo y namespace en GitLab | Pendiente |
+| D1 | Nombre del proyecto/repo y namespace en GitLab | Resuelta (Khronos; repo actual `grokbot/registro-jornada-laboral`) |
 | D2 | Stack backend y base de datos | Resuelta (Go + chi + Huma v2 + PostgreSQL + pgx/v5 + sqlc + goose) |
 | D3 | Arquitectura multi-tenant y modelo de centros de trabajo | Resuelta (multi-tenant con `employer_id` + RLS) |
 | D4 | Frontend / clientes del MVP | Resuelta (Svelte 5 + Vite + TS para Admin; Flutter Android/iOS/Web para Empleados/Kiosco) |
@@ -17,10 +17,8 @@ Decisiones por acordar con Galileo antes de redactar los specs `docs/specs/00` a
 
 ## D1. Nombre definitivo del proyecto/repo y namespace en GitLab
 
-- **Contexto:** el repo local se llama provisionalmente `registro-jornada-laboral`; el remoto previsto es `grokbot/registro-jornada-laboral`.
-- **Opciones de namespace:** `grokbot/` (donde está `cochis-pedidos-bot`) o `genitalico/` (namespace personal de Galileo).
-- **Opciones de nombre:** `registro-jornada-laboral`, otro nombre comercial/producto.
-- **Decisión:** pendiente.
+- **Decisión (2026-12-23):** el proyecto se llama **Khronos**.
+- **Repositorio actual:** `grokbot/registro-jornada-laboral` en `gitlab.80bits.com` (renombrable a `grokbot/khronos` en GitLab cuando se desee).
 
 ## D2. Stack backend y base de datos
 
