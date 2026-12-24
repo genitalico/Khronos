@@ -1,6 +1,202 @@
 {
   "components": {
     "schemas": {
+      "CreateDeviceRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateDeviceRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "employee_id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "MOBILE",
+              "KIOSK",
+              "WEB"
+            ],
+            "type": "string"
+          },
+          "platform": {
+            "enum": [
+              "ANDROID",
+              "IOS",
+              "WEB"
+            ],
+            "type": "string"
+          },
+          "public_key_b64": {
+            "type": "string"
+          },
+          "workplace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "CreateEmployeeAgreementRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateEmployeeAgreementRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "document_sha256": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "INDIVIDUAL_CONTRACT",
+              "COLLECTIVE_CONTRACT",
+              "INTERNAL_REGULATION",
+              "OTHER"
+            ],
+            "type": "string"
+          },
+          "signed_on": {
+            "type": "string"
+          },
+          "storage_ref": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "signed_on"
+        ],
+        "type": "object"
+      },
+      "CreateEmployeeRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateEmployeeRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "curp": {
+            "type": "string"
+          },
+          "employee_number": {
+            "type": "string"
+          },
+          "exemption_code": {
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "hired_on": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "registration_mode": {
+            "enum": [
+              "MANDATORY",
+              "VOLUNTARY_EXEMPT"
+            ],
+            "type": "string"
+          },
+          "shift_policy_id": {
+            "type": "string"
+          },
+          "trained_on": {
+            "type": "string"
+          },
+          "work_modality": {
+            "enum": [
+              "ONSITE",
+              "HYBRID",
+              "REMOTE"
+            ],
+            "type": "string"
+          },
+          "workplace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workplace_id",
+          "full_name",
+          "curp",
+          "position"
+        ],
+        "type": "object"
+      },
+      "CreateHolidayRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateHolidayRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "holiday_date": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "holiday_date",
+          "name"
+        ],
+        "type": "object"
+      },
+      "CreateIncidentTypeRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateIncidentTypeRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object"
+      },
       "CreatePlatformAdminRequestBody": {
         "additionalProperties": false,
         "properties": {
@@ -102,6 +298,52 @@
         ],
         "type": "object"
       },
+      "CreateShiftPolicyRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateShiftPolicyRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "daily_ordinary_minutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shift_kind": {
+            "enum": [
+              "DAY",
+              "NIGHT",
+              "MIXED"
+            ],
+            "type": "string"
+          },
+          "weekly_distribution": {},
+          "working_days": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "shift_kind",
+          "daily_ordinary_minutes"
+        ],
+        "type": "object"
+      },
       "CreateSupportSessionRequestBody": {
         "additionalProperties": false,
         "properties": {
@@ -154,6 +396,361 @@
           "employer_id",
           "expires_at_utc",
           "read_only"
+        ],
+        "type": "object"
+      },
+      "CreateTenantUserRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateTenantUserRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "auth_mechanism": {
+            "enum": [
+              "PASSWORD",
+              "MOBILE_DEVICE",
+              "VERIFICATION_CODE",
+              "DIGITAL_CERTIFICATE",
+              "PASSKEY",
+              "CARD"
+            ],
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "employee_id": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "employer_admin",
+              "hr_reviewer",
+              "supervisor",
+              "employee"
+            ],
+            "type": "string"
+          },
+          "workplace_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "role"
+        ],
+        "type": "object"
+      },
+      "CreateWorkplaceRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateWorkplaceRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "business_day_cutoff": {
+            "type": "string"
+          },
+          "clock_skew_tolerance_seconds": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "offline_enabled": {
+            "type": "boolean"
+          },
+          "size_band": {
+            "enum": [
+              "MICRO",
+              "SMALL",
+              "MEDIUM",
+              "LARGE"
+            ],
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "timezone"
+        ],
+        "type": "object"
+      },
+      "DeleteHolidayResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DeleteHolidayResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deleted",
+          "id"
+        ],
+        "type": "object"
+      },
+      "DeviceDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DeviceDTO.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "employee_id": {
+            "type": "string"
+          },
+          "employer_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "last_server_time_utc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "revoked_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "workplace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "employer_id",
+          "kind",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "DisputePolicyDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DisputePolicyDTO.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "approver_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "day_count": {
+            "type": "string"
+          },
+          "employer_id": {
+            "type": "string"
+          },
+          "late_policy": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "window_days": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "employer_id",
+          "window_days",
+          "day_count",
+          "approver_roles",
+          "late_policy",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "EmployeeAgreementDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/EmployeeAgreementDTO.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "document_sha256": {
+            "type": "string"
+          },
+          "employee_id": {
+            "type": "string"
+          },
+          "employer_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "recorded_by": {
+            "type": "string"
+          },
+          "signed_on": {
+            "type": "string"
+          },
+          "storage_ref": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "employer_id",
+          "kind",
+          "signed_on",
+          "recorded_by",
+          "recorded_at"
+        ],
+        "type": "object"
+      },
+      "EmployeeDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/EmployeeDTO.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "curp": {
+            "type": "string"
+          },
+          "employee_number": {
+            "type": "string"
+          },
+          "employer_id": {
+            "type": "string"
+          },
+          "exemption_code": {
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "hired_on": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "registration_mode": {
+            "type": "string"
+          },
+          "retention_eligible_at": {
+            "type": "string"
+          },
+          "shift_policy_id": {
+            "type": "string"
+          },
+          "terminated_on": {
+            "type": "string"
+          },
+          "trained_on": {
+            "type": "string"
+          },
+          "work_modality": {
+            "type": "string"
+          },
+          "workplace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "employer_id",
+          "workplace_id",
+          "full_name",
+          "curp",
+          "position",
+          "work_modality",
+          "registration_mode",
+          "created_at"
         ],
         "type": "object"
       },
@@ -397,6 +994,80 @@
         ],
         "type": "object"
       },
+      "HolidayDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/HolidayDTO.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "employer_id": {
+            "type": "string"
+          },
+          "holiday_date": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "employer_id",
+          "holiday_date",
+          "name"
+        ],
+        "type": "object"
+      },
+      "IncidentTypeDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/IncidentTypeDTO.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string"
+          },
+          "employer_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_system": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "employer_id",
+          "code",
+          "name",
+          "is_system",
+          "active"
+        ],
+        "type": "object"
+      },
       "InitialAdminStruct": {
         "additionalProperties": false,
         "properties": {
@@ -409,6 +1080,141 @@
         },
         "required": [
           "email"
+        ],
+        "type": "object"
+      },
+      "ListDevicesResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListDevicesResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceDTO"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ListEmployeeAgreementsResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListEmployeeAgreementsResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EmployeeAgreementDTO"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ListEmployeesResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListEmployeesResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EmployeeDTO"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ListHolidaysResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListHolidaysResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HolidayDTO"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ListIncidentTypesResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListIncidentTypesResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentTypeDTO"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -489,6 +1295,87 @@
           },
           "next_cursor": {
             "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ListShiftPoliciesResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListShiftPoliciesResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShiftPolicyDTO"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ListTenantUsersResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListTenantUsersResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TenantUserDTO"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ListWorkplacesResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListWorkplacesResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkplaceDTO"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -632,6 +1519,125 @@
         ],
         "type": "object"
       },
+      "PatchEmployeeRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PatchEmployeeRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "employee_number": {
+            "type": "string"
+          },
+          "exemption_code": {
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "hired_on": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "registration_mode": {
+            "enum": [
+              "MANDATORY",
+              "VOLUNTARY_EXEMPT"
+            ],
+            "type": "string"
+          },
+          "shift_policy_id": {
+            "type": "string"
+          },
+          "terminated_on": {
+            "type": "string"
+          },
+          "trained_on": {
+            "type": "string"
+          },
+          "work_modality": {
+            "enum": [
+              "ONSITE",
+              "HYBRID",
+              "REMOTE"
+            ],
+            "type": "string"
+          },
+          "workplace_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PatchEmployerRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PatchEmployerRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "employer_registration": {
+            "type": "string"
+          },
+          "geolocation_enabled": {
+            "type": "boolean"
+          },
+          "legal_name": {
+            "type": "string"
+          },
+          "retention_active_months": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "retention_after_termination_months": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size_band": {
+            "enum": [
+              "MICRO",
+              "SMALL",
+              "MEDIUM",
+              "LARGE"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PatchIncidentTypeRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PatchIncidentTypeRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "PatchPlatformAdminRequestBody": {
         "additionalProperties": false,
         "properties": {
@@ -706,6 +1712,117 @@
               "SUSPENDED",
               "ARCHIVED"
             ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PatchShiftPolicyRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PatchShiftPolicyRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "daily_ordinary_minutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shift_kind": {
+            "enum": [
+              "DAY",
+              "NIGHT",
+              "MIXED"
+            ],
+            "type": "string"
+          },
+          "weekly_distribution": {},
+          "working_days": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "PatchTenantUserRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PatchTenantUserRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "employee_id": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "employer_admin",
+              "hr_reviewer",
+              "supervisor",
+              "employee"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PatchWorkplaceRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PatchWorkplaceRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "business_day_cutoff": {
+            "type": "string"
+          },
+          "clock_skew_tolerance_seconds": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "offline_enabled": {
+            "type": "boolean"
+          },
+          "size_band": {
+            "enum": [
+              "MICRO",
+              "SMALL",
+              "MEDIUM",
+              "LARGE"
+            ],
+            "type": "string"
+          },
+          "timezone": {
             "type": "string"
           }
         },
@@ -802,6 +1919,113 @@
         ],
         "type": "object"
       },
+      "PutDisputePolicyRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PutDisputePolicyRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "approver_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "day_count": {
+            "enum": [
+              "CALENDAR",
+              "BUSINESS"
+            ],
+            "type": "string"
+          },
+          "late_policy": {
+            "enum": [
+              "ALLOW_FLAGGED",
+              "REQUIRE_ADMIN_OVERRIDE",
+              "REJECT"
+            ],
+            "type": "string"
+          },
+          "window_days": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_days",
+          "day_count",
+          "approver_roles",
+          "late_policy"
+        ],
+        "type": "object"
+      },
+      "PutUserScopesRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PutUserScopesRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "workplace_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "workplace_ids"
+        ],
+        "type": "object"
+      },
+      "PutUserScopesResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PutUserScopesResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string"
+          },
+          "workplace_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "user_id",
+          "workplace_ids"
+        ],
+        "type": "object"
+      },
       "ReadyResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -855,6 +2079,61 @@
         },
         "required": [
           "refresh_token"
+        ],
+        "type": "object"
+      },
+      "ShiftPolicyDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ShiftPolicyDTO.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "daily_ordinary_minutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "employer_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shift_kind": {
+            "type": "string"
+          },
+          "weekly_distribution": {},
+          "working_days": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "employer_id",
+          "name",
+          "shift_kind",
+          "daily_ordinary_minutes",
+          "working_days",
+          "created_at"
         ],
         "type": "object"
       },
@@ -1015,6 +2294,64 @@
         ],
         "type": "object"
       },
+      "TenantUserDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/TenantUserDTO.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "auth_mechanism": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "employee_id": {
+            "type": "string"
+          },
+          "employer_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "workplace_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "employer_id",
+          "email",
+          "role",
+          "auth_mechanism",
+          "active",
+          "created_at"
+        ],
+        "type": "object"
+      },
       "TimeResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -1105,6 +2442,59 @@
           "email",
           "role",
           "scope"
+        ],
+        "type": "object"
+      },
+      "WorkplaceDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/WorkplaceDTO.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "business_day_cutoff": {
+            "type": "string"
+          },
+          "clock_skew_tolerance_seconds": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "employer_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "offline_enabled": {
+            "type": "boolean"
+          },
+          "size_band": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "employer_id",
+          "name",
+          "timezone",
+          "offline_enabled",
+          "clock_skew_tolerance_seconds",
+          "created_at"
         ],
         "type": "object"
       }
@@ -1330,6 +2720,759 @@
         "summary": "Rotar refresh token y emitir un nuevo par de tokens",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/v1/devices": {
+      "get": {
+        "operationId": "get-devices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListDevicesResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Listar dispositivos y kioscos autorizados",
+        "tags": [
+          "organization"
+        ]
+      },
+      "post": {
+        "operationId": "post-devices",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDeviceRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceDTO"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Registrar un dispositivo móvil, web o kiosco",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/devices/{id}/revoke": {
+      "post": {
+        "operationId": "post-device-revoke",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceDTO"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Revocar un dispositivo o kiosco",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/employees": {
+      "get": {
+        "operationId": "get-employees",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "workplace_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "true o false",
+            "explode": false,
+            "in": "query",
+            "name": "active_only",
+            "schema": {
+              "description": "true o false",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEmployeesResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Listar personas trabajadoras",
+        "tags": [
+          "organization"
+        ]
+      },
+      "post": {
+        "operationId": "post-employees",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEmployeeRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeDTO"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Dar de alta una persona trabajadora",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/employees/{id}": {
+      "get": {
+        "operationId": "get-employee",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeDTO"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Consultar detalle de una persona trabajadora",
+        "tags": [
+          "organization"
+        ]
+      },
+      "patch": {
+        "operationId": "patch-employee",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchEmployeeRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeDTO"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Actualizar o dar de baja lógica (terminated_on) a una persona trabajadora",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/employees/{id}/agreements": {
+      "get": {
+        "operationId": "get-employee-agreements",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEmployeeAgreementsResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Listar evidencias de acuerdo de una persona trabajadora (LFT 132 XXXIV)",
+        "tags": [
+          "organization"
+        ]
+      },
+      "post": {
+        "operationId": "post-employee-agreements",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEmployeeAgreementRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeAgreementDTO"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Registrar evidencia de acuerdo para una persona trabajadora",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/employer": {
+      "get": {
+        "operationId": "get-employer",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployerDTO"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Consultar datos y configuración del empleador actual",
+        "tags": [
+          "organization"
+        ]
+      },
+      "patch": {
+        "operationId": "patch-employer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchEmployerRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployerDTO"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Actualizar configuración del empleador (retención, geolocalización)",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/employer/dispute-policy": {
+      "get": {
+        "operationId": "get-employer-dispute-policy",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputePolicyDTO"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Consultar política de aclaraciones del empleador (ventana 15 días)",
+        "tags": [
+          "organization"
+        ]
+      },
+      "put": {
+        "operationId": "put-employer-dispute-policy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutDisputePolicyRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputePolicyDTO"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Actualizar política de aclaraciones del empleador",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/employer/holidays": {
+      "get": {
+        "operationId": "get-employer-holidays",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListHolidaysResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Listar días inhábiles configurados para el empleador",
+        "tags": [
+          "organization"
+        ]
+      },
+      "post": {
+        "operationId": "post-employer-holidays",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHolidayRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HolidayDTO"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Agregar un día inhábil al calendario del empleador",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/employer/holidays/{id}": {
+      "delete": {
+        "operationId": "delete-employer-holiday",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteHolidayResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Eliminar un día inhábil del calendario de configuración",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/incident-types": {
+      "get": {
+        "operationId": "get-incident-types",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListIncidentTypesResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Listar catálogo de tipos de incidencia",
+        "tags": [
+          "organization"
+        ]
+      },
+      "post": {
+        "operationId": "post-incident-types",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateIncidentTypeRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentTypeDTO"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Agregar un tipo de incidencia personalizado al catálogo del tenant",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/incident-types/{id}": {
+      "patch": {
+        "operationId": "patch-incident-type",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchIncidentTypeRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentTypeDTO"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Actualizar nombre o estado de un tipo de incidencia",
+        "tags": [
+          "organization"
         ]
       }
     },
@@ -1995,6 +4138,127 @@
         ]
       }
     },
+    "/v1/shift-policies": {
+      "get": {
+        "operationId": "get-shift-policies",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListShiftPoliciesResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Listar políticas de jornada",
+        "tags": [
+          "organization"
+        ]
+      },
+      "post": {
+        "operationId": "post-shift-policies",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateShiftPolicyRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftPolicyDTO"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Crear una política de jornada (LFT art. 58 y 61)",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/shift-policies/{id}": {
+      "patch": {
+        "operationId": "patch-shift-policy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchShiftPolicyRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftPolicyDTO"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Actualizar una política de jornada",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
     "/v1/time": {
       "get": {
         "operationId": "get-v1-time",
@@ -2023,6 +4287,338 @@
         "summary": "Obtener la hora oficial UTC del servidor para anclaje de reloj",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/v1/users": {
+      "get": {
+        "operationId": "get-users",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListTenantUsersResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Listar cuentas de usuario del tenant",
+        "tags": [
+          "organization"
+        ]
+      },
+      "post": {
+        "operationId": "post-users",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTenantUserRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantUserDTO"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Crear una cuenta de usuario del tenant",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/users/{id}": {
+      "patch": {
+        "operationId": "patch-user",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchTenantUserRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantUserDTO"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Actualizar rol o estado activo de una cuenta del tenant",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/users/{id}/scopes": {
+      "put": {
+        "operationId": "put-user-scopes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutUserScopesRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutUserScopesResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Reemplazar el alcance de centros de trabajo (user_scopes) de un supervisor",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/workplaces": {
+      "get": {
+        "operationId": "get-workplaces",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListWorkplacesResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Listar centros de trabajo del empleador",
+        "tags": [
+          "organization"
+        ]
+      },
+      "post": {
+        "operationId": "post-workplaces",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkplaceRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkplaceDTO"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Crear un centro de trabajo",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/workplaces/{id}": {
+      "get": {
+        "operationId": "get-workplace",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkplaceDTO"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Consultar un centro de trabajo",
+        "tags": [
+          "organization"
+        ]
+      },
+      "patch": {
+        "operationId": "patch-workplace",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchWorkplaceRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkplaceDTO"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Actualizar un centro de trabajo",
+        "tags": [
+          "organization"
         ]
       }
     }

@@ -134,6 +134,7 @@ func NewServer(opts Options) *Server {
 
 	s.registerAuthRoutes()
 	s.registerPlatformRoutes()
+	s.registerOrgRoutes()
 
 	return s
 }
