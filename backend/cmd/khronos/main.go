@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -71,8 +72,22 @@ func runServe(args []string) error {
 	}
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
+
+	var readiness httpapi.ReadinessCheck
+	if cfg.DatabaseURL != "" {
+		pool, err := db.NewPool(context.Background(), cfg.DatabaseURL)
+		if err != nil {
+			return err
+		}
+		defer pool.Close()
+		readiness = func(ctx context.Context) error {
+			return db.HealthCheck(ctx, pool)
+		}
+	}
+
 	srv := httpapi.NewServer(httpapi.Options{
-		Logger: logger,
+		Logger:         logger,
+		ReadinessCheck: readiness,
 	})
 
 	httpSrv := &http.Server{
@@ -124,8 +139,51 @@ func runMigrate(args []string) error {
 	return db.RunMigrations(ctx, cfg.MigrationDatabaseURL, db.MigrateAction(fs.Arg(0)))
 }
 
-func runBootstrapSuperAdmin(_ []string) error {
-	return errors.New("bootstrap-super-admin se integrará junto con el acceso a base de datos")
+func runBootstrapSuperAdmin(args []string) error {
+	fs := flag.NewFlagSet("bootstrap-super-admin", flag.ContinueOnError)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if cfg.DatabaseURL == "" {
+		return errors.New("se requiere KHRONOS_DATABASE_URL para ejecutar bootstrap-super-admin")
+	}
+
+	email := strings.TrimSpace(os.Getenv("KHRONOS_BOOTSTRAP_SUPERADMIN_EMAIL"))
+	password := os.Getenv("KHRONOS_BOOTSTRAP_SUPERADMIN_PASSWORD")
+	if password == "" {
+		if pwFile := strings.TrimSpace(os.Getenv("KHRONOS_BOOTSTRAP_SUPERADMIN_PASSWORD_FILE")); pwFile != "" {
+			raw, err := os.ReadFile(pwFile)
+			if err != nil {
+				return fmt.Errorf("error leyendo KHRONOS_BOOTSTRAP_SUPERADMIN_PASSWORD_FILE: %w", err)
+			}
+			password = strings.TrimRight(string(raw), "\r\n")
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	pool, err := db.NewPool(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	res, err := db.BootstrapSuperAdmin(ctx, pool, email, password)
+	if err != nil {
+		return err
+	}
+	if !res.Created {
+		fmt.Println("bootstrap-super-admin: ya existe un super_admin; sin cambios.")
+		return nil
+	}
+	fmt.Printf("bootstrap-super-admin: super_admin creado (id=%s email=%s).\n", res.UserID, res.Email)
+	return nil
 }
 
 func runOpenAPI(args []string) error {
