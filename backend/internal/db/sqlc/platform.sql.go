@@ -15,8 +15,8 @@ import (
 const countSuperAdmins = `-- name: CountSuperAdmins :one
 SELECT count(*)::bigint
 FROM users
-WHERE role = 'super_admin'
-  AND employer_id IS NULL
+WHERE employer_id IS NULL
+  AND role = 'super_admin'
 `
 
 func (q *Queries) CountSuperAdmins(ctx context.Context) (int64, error) {
@@ -33,6 +33,9 @@ INSERT INTO employers (
   rfc,
   employer_registration,
   size_band,
+  retention_active_months,
+  retention_after_termination_months,
+  geolocation_enabled,
   status,
   created_by_user_id
 ) VALUES (
@@ -41,8 +44,11 @@ INSERT INTO employers (
   $3,
   $4,
   $5,
+  $6,
+  $7,
+  $8,
   'ACTIVE',
-  $6
+  $9
 )
 RETURNING id, legal_name, rfc, employer_registration, size_band,
           retention_active_months, retention_after_termination_months,
@@ -51,12 +57,15 @@ RETURNING id, legal_name, rfc, employer_registration, size_band,
 `
 
 type CreateEmployerParams struct {
-	ID                   uuid.UUID     `json:"id"`
-	LegalName            string        `json:"legal_name"`
-	Rfc                  pgtype.Text   `json:"rfc"`
-	EmployerRegistration pgtype.Text   `json:"employer_registration"`
-	SizeBand             pgtype.Text   `json:"size_band"`
-	CreatedByUserID      uuid.NullUUID `json:"created_by_user_id"`
+	ID                              uuid.UUID     `json:"id"`
+	LegalName                       string        `json:"legal_name"`
+	Rfc                             pgtype.Text   `json:"rfc"`
+	EmployerRegistration            pgtype.Text   `json:"employer_registration"`
+	SizeBand                        pgtype.Text   `json:"size_band"`
+	RetentionActiveMonths           int32         `json:"retention_active_months"`
+	RetentionAfterTerminationMonths int32         `json:"retention_after_termination_months"`
+	GeolocationEnabled              bool          `json:"geolocation_enabled"`
+	CreatedByUserID                 uuid.NullUUID `json:"created_by_user_id"`
 }
 
 func (q *Queries) CreateEmployer(ctx context.Context, arg CreateEmployerParams) (Employer, error) {
@@ -66,6 +75,9 @@ func (q *Queries) CreateEmployer(ctx context.Context, arg CreateEmployerParams) 
 		arg.Rfc,
 		arg.EmployerRegistration,
 		arg.SizeBand,
+		arg.RetentionActiveMonths,
+		arg.RetentionAfterTerminationMonths,
+		arg.GeolocationEnabled,
 		arg.CreatedByUserID,
 	)
 	var i Employer
@@ -84,6 +96,63 @@ func (q *Queries) CreateEmployer(ctx context.Context, arg CreateEmployerParams) 
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createEmployerAdminUser = `-- name: CreateEmployerAdminUser :one
+INSERT INTO users (
+  id,
+  employer_id,
+  email,
+  password_hash,
+  role,
+  invited_by_user_id,
+  auth_mechanism,
+  active
+) VALUES (
+  $1,
+  $2,
+  $3,
+  $4,
+  'employer_admin',
+  $5,
+  'PASSWORD',
+  $6
+)
+RETURNING id, employer_id, employee_id, email, password_hash, role, invited_by_user_id, auth_mechanism, active, created_at
+`
+
+type CreateEmployerAdminUserParams struct {
+	ID              uuid.UUID     `json:"id"`
+	EmployerID      uuid.NullUUID `json:"employer_id"`
+	Email           pgtype.Text   `json:"email"`
+	PasswordHash    pgtype.Text   `json:"password_hash"`
+	InvitedByUserID uuid.NullUUID `json:"invited_by_user_id"`
+	Active          bool          `json:"active"`
+}
+
+func (q *Queries) CreateEmployerAdminUser(ctx context.Context, arg CreateEmployerAdminUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, createEmployerAdminUser,
+		arg.ID,
+		arg.EmployerID,
+		arg.Email,
+		arg.PasswordHash,
+		arg.InvitedByUserID,
+		arg.Active,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.EmployerID,
+		&i.EmployeeID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Role,
+		&i.InvitedByUserID,
+		&i.AuthMechanism,
+		&i.Active,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -133,6 +202,102 @@ func (q *Queries) CreateSuperAdmin(ctx context.Context, arg CreateSuperAdminPara
 	return i, err
 }
 
+const filterPlatformAuditLogs = `-- name: FilterPlatformAuditLogs :many
+SELECT id, actor_user_id, actor_type, action, target_employer_id, target_user_id,
+       reason, metadata, request_id, ip, created_at_utc
+FROM platform_audit_log
+WHERE ($3::uuid IS NULL OR actor_user_id = $3::uuid)
+  AND ($4::text IS NULL OR action = $4::text)
+  AND ($5::uuid IS NULL OR target_employer_id = $5::uuid)
+  AND ($6::timestamptz IS NULL OR created_at_utc >= $6::timestamptz)
+  AND ($7::timestamptz IS NULL OR created_at_utc <= $7::timestamptz)
+ORDER BY created_at_utc DESC, id DESC
+LIMIT $1
+OFFSET $2
+`
+
+type FilterPlatformAuditLogsParams struct {
+	Limit            int32              `json:"limit"`
+	Offset           int32              `json:"offset"`
+	ActorUserID      uuid.NullUUID      `json:"actor_user_id"`
+	Action           pgtype.Text        `json:"action"`
+	TargetEmployerID uuid.NullUUID      `json:"target_employer_id"`
+	DateFrom         pgtype.Timestamptz `json:"date_from"`
+	DateTo           pgtype.Timestamptz `json:"date_to"`
+}
+
+func (q *Queries) FilterPlatformAuditLogs(ctx context.Context, arg FilterPlatformAuditLogsParams) ([]PlatformAuditLog, error) {
+	rows, err := q.db.Query(ctx, filterPlatformAuditLogs,
+		arg.Limit,
+		arg.Offset,
+		arg.ActorUserID,
+		arg.Action,
+		arg.TargetEmployerID,
+		arg.DateFrom,
+		arg.DateTo,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PlatformAuditLog{}
+	for rows.Next() {
+		var i PlatformAuditLog
+		if err := rows.Scan(
+			&i.ID,
+			&i.ActorUserID,
+			&i.ActorType,
+			&i.Action,
+			&i.TargetEmployerID,
+			&i.TargetUserID,
+			&i.Reason,
+			&i.Metadata,
+			&i.RequestID,
+			&i.Ip,
+			&i.CreatedAtUtc,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getEmployerAdminByID = `-- name: GetEmployerAdminByID :one
+SELECT id, employer_id, employee_id, email, password_hash, role, invited_by_user_id, auth_mechanism, active, created_at
+FROM users
+WHERE employer_id = $1
+  AND id = $2
+  AND role = 'employer_admin'
+LIMIT 1
+`
+
+type GetEmployerAdminByIDParams struct {
+	EmployerID uuid.NullUUID `json:"employer_id"`
+	ID         uuid.UUID     `json:"id"`
+}
+
+func (q *Queries) GetEmployerAdminByID(ctx context.Context, arg GetEmployerAdminByIDParams) (User, error) {
+	row := q.db.QueryRow(ctx, getEmployerAdminByID, arg.EmployerID, arg.ID)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.EmployerID,
+		&i.EmployeeID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Role,
+		&i.InvitedByUserID,
+		&i.AuthMechanism,
+		&i.Active,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getEmployerByID = `-- name: GetEmployerByID :one
 SELECT id, legal_name, rfc, employer_registration, size_band,
        retention_active_months, retention_after_termination_months,
@@ -165,6 +330,39 @@ func (q *Queries) GetEmployerByID(ctx context.Context, id uuid.UUID) (Employer, 
 	return i, err
 }
 
+const getEmployerMetrics = `-- name: GetEmployerMetrics :one
+SELECT
+  (SELECT count(*)::bigint FROM workplaces w WHERE w.employer_id = $1) AS workplaces_count,
+  (SELECT count(*)::bigint FROM employees e WHERE e.employer_id = $1 AND e.terminated_on IS NULL) AS employees_active_count,
+  (SELECT count(*)::bigint FROM employees e WHERE e.employer_id = $1) AS employees_total_count,
+  (SELECT count(*)::bigint FROM users u WHERE u.employer_id = $1 AND u.role = 'employer_admin' AND u.active = true) AS employer_admins_active_count,
+  (SELECT max(ae.recorded_at_utc) FROM attendance_events ae WHERE ae.employer_id = $1) AS last_event_recorded_at_utc,
+  (SELECT count(*)::bigint FROM employees e WHERE e.employer_id = $1 AND e.retention_eligible_at IS NOT NULL AND e.retention_eligible_at <= CURRENT_DATE) AS retention_eligible_employees_count
+`
+
+type GetEmployerMetricsRow struct {
+	WorkplacesCount                 int64       `json:"workplaces_count"`
+	EmployeesActiveCount            int64       `json:"employees_active_count"`
+	EmployeesTotalCount             int64       `json:"employees_total_count"`
+	EmployerAdminsActiveCount       int64       `json:"employer_admins_active_count"`
+	LastEventRecordedAtUtc          interface{} `json:"last_event_recorded_at_utc"`
+	RetentionEligibleEmployeesCount int64       `json:"retention_eligible_employees_count"`
+}
+
+func (q *Queries) GetEmployerMetrics(ctx context.Context, employerID uuid.UUID) (GetEmployerMetricsRow, error) {
+	row := q.db.QueryRow(ctx, getEmployerMetrics, employerID)
+	var i GetEmployerMetricsRow
+	err := row.Scan(
+		&i.WorkplacesCount,
+		&i.EmployeesActiveCount,
+		&i.EmployeesTotalCount,
+		&i.EmployerAdminsActiveCount,
+		&i.LastEventRecordedAtUtc,
+		&i.RetentionEligibleEmployeesCount,
+	)
+	return i, err
+}
+
 const getSuperAdminByEmail = `-- name: GetSuperAdminByEmail :one
 SELECT id, employer_id, employee_id, email, password_hash, role, invited_by_user_id, auth_mechanism, active, created_at
 FROM users
@@ -189,6 +387,42 @@ func (q *Queries) GetSuperAdminByEmail(ctx context.Context, lower string) (User,
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const initEmployerDisputePolicy = `-- name: InitEmployerDisputePolicy :exec
+INSERT INTO employer_dispute_policies (
+  employer_id,
+  window_days,
+  day_count,
+  approver_roles,
+  late_policy
+) VALUES (
+  $1,
+  15,
+  'CALENDAR',
+  ARRAY['hr_reviewer', 'employer_admin']::text[],
+  'ALLOW_FLAGGED'
+)
+`
+
+func (q *Queries) InitEmployerDisputePolicy(ctx context.Context, employerID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, initEmployerDisputePolicy, employerID)
+	return err
+}
+
+const initLedgerHead = `-- name: InitLedgerHead :exec
+INSERT INTO ledger_heads (employer_id, last_seq_no, last_hash)
+VALUES ($1, 0, $2)
+`
+
+type InitLedgerHeadParams struct {
+	EmployerID uuid.UUID `json:"employer_id"`
+	LastHash   []byte    `json:"last_hash"`
+}
+
+func (q *Queries) InitLedgerHead(ctx context.Context, arg InitLedgerHeadParams) error {
+	_, err := q.db.Exec(ctx, initLedgerHead, arg.EmployerID, arg.LastHash)
+	return err
 }
 
 const insertPlatformAuditLog = `-- name: InsertPlatformAuditLog :one
@@ -262,6 +496,209 @@ func (q *Queries) InsertPlatformAuditLog(ctx context.Context, arg InsertPlatform
 	return i, err
 }
 
+const insertSystemIncidentType = `-- name: InsertSystemIncidentType :exec
+INSERT INTO incident_types (id, employer_id, code, name, is_system, active)
+VALUES ($1, $2, $3, $4, true, true)
+`
+
+type InsertSystemIncidentTypeParams struct {
+	ID         uuid.UUID `json:"id"`
+	EmployerID uuid.UUID `json:"employer_id"`
+	Code       string    `json:"code"`
+	Name       string    `json:"name"`
+}
+
+func (q *Queries) InsertSystemIncidentType(ctx context.Context, arg InsertSystemIncidentTypeParams) error {
+	_, err := q.db.Exec(ctx, insertSystemIncidentType,
+		arg.ID,
+		arg.EmployerID,
+		arg.Code,
+		arg.Name,
+	)
+	return err
+}
+
+const insertTenantAuditLog = `-- name: InsertTenantAuditLog :one
+INSERT INTO audit_log (
+  id,
+  employer_id,
+  actor_type,
+  actor_id,
+  action,
+  entity_type,
+  entity_id,
+  before_value,
+  after_value,
+  request_id,
+  occurred_at_utc
+) VALUES (
+  $1,
+  $2,
+  $3,
+  $4,
+  $5,
+  $6,
+  $7,
+  $8,
+  $9,
+  $10,
+  $11
+)
+RETURNING id, employer_id, actor_type, actor_id, action, entity_type, entity_id,
+          before_value, after_value, request_id, ip, occurred_at_utc
+`
+
+type InsertTenantAuditLogParams struct {
+	ID            uuid.UUID          `json:"id"`
+	EmployerID    uuid.NullUUID      `json:"employer_id"`
+	ActorType     string             `json:"actor_type"`
+	ActorID       uuid.NullUUID      `json:"actor_id"`
+	Action        string             `json:"action"`
+	EntityType    pgtype.Text        `json:"entity_type"`
+	EntityID      uuid.NullUUID      `json:"entity_id"`
+	BeforeValue   []byte             `json:"before_value"`
+	AfterValue    []byte             `json:"after_value"`
+	RequestID     pgtype.Text        `json:"request_id"`
+	OccurredAtUtc pgtype.Timestamptz `json:"occurred_at_utc"`
+}
+
+func (q *Queries) InsertTenantAuditLog(ctx context.Context, arg InsertTenantAuditLogParams) (AuditLog, error) {
+	row := q.db.QueryRow(ctx, insertTenantAuditLog,
+		arg.ID,
+		arg.EmployerID,
+		arg.ActorType,
+		arg.ActorID,
+		arg.Action,
+		arg.EntityType,
+		arg.EntityID,
+		arg.BeforeValue,
+		arg.AfterValue,
+		arg.RequestID,
+		arg.OccurredAtUtc,
+	)
+	var i AuditLog
+	err := row.Scan(
+		&i.ID,
+		&i.EmployerID,
+		&i.ActorType,
+		&i.ActorID,
+		&i.Action,
+		&i.EntityType,
+		&i.EntityID,
+		&i.BeforeValue,
+		&i.AfterValue,
+		&i.RequestID,
+		&i.Ip,
+		&i.OccurredAtUtc,
+	)
+	return i, err
+}
+
+const listEmployerAdmins = `-- name: ListEmployerAdmins :many
+SELECT id, employer_id, employee_id, email, password_hash, role, invited_by_user_id, auth_mechanism, active, created_at
+FROM users
+WHERE employer_id = $1
+  AND role = 'employer_admin'
+ORDER BY created_at ASC, id ASC
+`
+
+func (q *Queries) ListEmployerAdmins(ctx context.Context, employerID uuid.NullUUID) ([]User, error) {
+	rows, err := q.db.Query(ctx, listEmployerAdmins, employerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []User{}
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.EmployerID,
+			&i.EmployeeID,
+			&i.Email,
+			&i.PasswordHash,
+			&i.Role,
+			&i.InvitedByUserID,
+			&i.AuthMechanism,
+			&i.Active,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEmployersPlatform = `-- name: ListEmployersPlatform :many
+SELECT id, legal_name, rfc, employer_registration, size_band,
+       retention_active_months, retention_after_termination_months,
+       geolocation_enabled, status, status_reason, status_changed_at_utc,
+       created_by_user_id, created_at, updated_at
+FROM employers
+WHERE ($2::text IS NULL OR status = $2::text)
+  AND ($3::text IS NULL OR upper(rfc) = upper($3::text))
+  AND ($4::text IS NULL OR legal_name ILIKE '%' || $4::text || '%')
+  AND ($5::text IS NULL OR legal_name ILIKE '%' || $5::text || '%' OR COALESCE(rfc, '') ILIKE '%' || $5::text || '%')
+  AND ($6::uuid IS NULL OR id > $6::uuid)
+ORDER BY id ASC
+LIMIT $1
+`
+
+type ListEmployersPlatformParams struct {
+	Limit     int32         `json:"limit"`
+	Status    pgtype.Text   `json:"status"`
+	Rfc       pgtype.Text   `json:"rfc"`
+	LegalName pgtype.Text   `json:"legal_name"`
+	Q         pgtype.Text   `json:"q"`
+	CursorID  uuid.NullUUID `json:"cursor_id"`
+}
+
+func (q *Queries) ListEmployersPlatform(ctx context.Context, arg ListEmployersPlatformParams) ([]Employer, error) {
+	rows, err := q.db.Query(ctx, listEmployersPlatform,
+		arg.Limit,
+		arg.Status,
+		arg.Rfc,
+		arg.LegalName,
+		arg.Q,
+		arg.CursorID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Employer{}
+	for rows.Next() {
+		var i Employer
+		if err := rows.Scan(
+			&i.ID,
+			&i.LegalName,
+			&i.Rfc,
+			&i.EmployerRegistration,
+			&i.SizeBand,
+			&i.RetentionActiveMonths,
+			&i.RetentionAfterTerminationMonths,
+			&i.GeolocationEnabled,
+			&i.Status,
+			&i.StatusReason,
+			&i.StatusChangedAtUtc,
+			&i.CreatedByUserID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPlatformAuditLogs = `-- name: ListPlatformAuditLogs :many
 SELECT id, actor_user_id, actor_type, action, target_employer_id, target_user_id,
        reason, metadata, request_id, ip, created_at_utc
@@ -300,4 +737,241 @@ func (q *Queries) ListPlatformAuditLogs(ctx context.Context, limit int32) ([]Pla
 		return nil, err
 	}
 	return items, nil
+}
+
+const listSupportAttendanceEvents = `-- name: ListSupportAttendanceEvents :many
+SELECT id, employer_id, seq_no, employee_id, workplace_id, event_type, modality, source,
+       occurred_at_utc, recorded_at_utc, requires_review, review_reasons, actor_type, actor_id
+FROM attendance_events
+WHERE employer_id = $1
+ORDER BY occurred_at_utc ASC, id ASC
+LIMIT $2
+OFFSET $3
+`
+
+type ListSupportAttendanceEventsParams struct {
+	EmployerID uuid.UUID `json:"employer_id"`
+	Limit      int32     `json:"limit"`
+	Offset     int32     `json:"offset"`
+}
+
+type ListSupportAttendanceEventsRow struct {
+	ID             uuid.UUID          `json:"id"`
+	EmployerID     uuid.UUID          `json:"employer_id"`
+	SeqNo          int64              `json:"seq_no"`
+	EmployeeID     uuid.UUID          `json:"employee_id"`
+	WorkplaceID    uuid.UUID          `json:"workplace_id"`
+	EventType      string             `json:"event_type"`
+	Modality       string             `json:"modality"`
+	Source         string             `json:"source"`
+	OccurredAtUtc  pgtype.Timestamptz `json:"occurred_at_utc"`
+	RecordedAtUtc  pgtype.Timestamptz `json:"recorded_at_utc"`
+	RequiresReview bool               `json:"requires_review"`
+	ReviewReasons  []string           `json:"review_reasons"`
+	ActorType      string             `json:"actor_type"`
+	ActorID        uuid.UUID          `json:"actor_id"`
+}
+
+func (q *Queries) ListSupportAttendanceEvents(ctx context.Context, arg ListSupportAttendanceEventsParams) ([]ListSupportAttendanceEventsRow, error) {
+	rows, err := q.db.Query(ctx, listSupportAttendanceEvents, arg.EmployerID, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSupportAttendanceEventsRow{}
+	for rows.Next() {
+		var i ListSupportAttendanceEventsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EmployerID,
+			&i.SeqNo,
+			&i.EmployeeID,
+			&i.WorkplaceID,
+			&i.EventType,
+			&i.Modality,
+			&i.Source,
+			&i.OccurredAtUtc,
+			&i.RecordedAtUtc,
+			&i.RequiresReview,
+			&i.ReviewReasons,
+			&i.ActorType,
+			&i.ActorID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTenantAuditLogs = `-- name: ListTenantAuditLogs :many
+SELECT id, employer_id, actor_type, actor_id, action, entity_type, entity_id,
+       before_value, after_value, request_id, ip, occurred_at_utc
+FROM audit_log
+WHERE employer_id = $1
+ORDER BY occurred_at_utc DESC, id DESC
+LIMIT $2
+OFFSET $3
+`
+
+type ListTenantAuditLogsParams struct {
+	EmployerID uuid.NullUUID `json:"employer_id"`
+	Limit      int32         `json:"limit"`
+	Offset     int32         `json:"offset"`
+}
+
+func (q *Queries) ListTenantAuditLogs(ctx context.Context, arg ListTenantAuditLogsParams) ([]AuditLog, error) {
+	rows, err := q.db.Query(ctx, listTenantAuditLogs, arg.EmployerID, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AuditLog{}
+	for rows.Next() {
+		var i AuditLog
+		if err := rows.Scan(
+			&i.ID,
+			&i.EmployerID,
+			&i.ActorType,
+			&i.ActorID,
+			&i.Action,
+			&i.EntityType,
+			&i.EntityID,
+			&i.BeforeValue,
+			&i.AfterValue,
+			&i.RequestID,
+			&i.Ip,
+			&i.OccurredAtUtc,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const revokeAllEmployerRefreshSessions = `-- name: RevokeAllEmployerRefreshSessions :exec
+UPDATE refresh_sessions
+SET revoked_at = $2
+WHERE employer_id = $1
+  AND revoked_at IS NULL
+`
+
+type RevokeAllEmployerRefreshSessionsParams struct {
+	EmployerID uuid.NullUUID      `json:"employer_id"`
+	RevokedAt  pgtype.Timestamptz `json:"revoked_at"`
+}
+
+func (q *Queries) RevokeAllEmployerRefreshSessions(ctx context.Context, arg RevokeAllEmployerRefreshSessionsParams) error {
+	_, err := q.db.Exec(ctx, revokeAllEmployerRefreshSessions, arg.EmployerID, arg.RevokedAt)
+	return err
+}
+
+const updateEmployerAdminActive = `-- name: UpdateEmployerAdminActive :one
+UPDATE users
+SET active = $3
+WHERE employer_id = $1
+  AND id = $2
+  AND role = 'employer_admin'
+RETURNING id, employer_id, employee_id, email, password_hash, role, invited_by_user_id, auth_mechanism, active, created_at
+`
+
+type UpdateEmployerAdminActiveParams struct {
+	EmployerID uuid.NullUUID `json:"employer_id"`
+	ID         uuid.UUID     `json:"id"`
+	Active     bool          `json:"active"`
+}
+
+func (q *Queries) UpdateEmployerAdminActive(ctx context.Context, arg UpdateEmployerAdminActiveParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateEmployerAdminActive, arg.EmployerID, arg.ID, arg.Active)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.EmployerID,
+		&i.EmployeeID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Role,
+		&i.InvitedByUserID,
+		&i.AuthMechanism,
+		&i.Active,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const updateEmployerPlatform = `-- name: UpdateEmployerPlatform :one
+UPDATE employers
+SET legal_name = $2,
+    rfc = $3,
+    employer_registration = $4,
+    size_band = $5,
+    retention_active_months = $6,
+    retention_after_termination_months = $7,
+    geolocation_enabled = $8,
+    status = $9,
+    status_reason = $10,
+    status_changed_at_utc = $11,
+    updated_at = $12
+WHERE id = $1
+RETURNING id, legal_name, rfc, employer_registration, size_band,
+          retention_active_months, retention_after_termination_months,
+          geolocation_enabled, status, status_reason, status_changed_at_utc,
+          created_by_user_id, created_at, updated_at
+`
+
+type UpdateEmployerPlatformParams struct {
+	ID                              uuid.UUID          `json:"id"`
+	LegalName                       string             `json:"legal_name"`
+	Rfc                             pgtype.Text        `json:"rfc"`
+	EmployerRegistration            pgtype.Text        `json:"employer_registration"`
+	SizeBand                        pgtype.Text        `json:"size_band"`
+	RetentionActiveMonths           int32              `json:"retention_active_months"`
+	RetentionAfterTerminationMonths int32              `json:"retention_after_termination_months"`
+	GeolocationEnabled              bool               `json:"geolocation_enabled"`
+	Status                          string             `json:"status"`
+	StatusReason                    pgtype.Text        `json:"status_reason"`
+	StatusChangedAtUtc              pgtype.Timestamptz `json:"status_changed_at_utc"`
+	UpdatedAt                       pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) UpdateEmployerPlatform(ctx context.Context, arg UpdateEmployerPlatformParams) (Employer, error) {
+	row := q.db.QueryRow(ctx, updateEmployerPlatform,
+		arg.ID,
+		arg.LegalName,
+		arg.Rfc,
+		arg.EmployerRegistration,
+		arg.SizeBand,
+		arg.RetentionActiveMonths,
+		arg.RetentionAfterTerminationMonths,
+		arg.GeolocationEnabled,
+		arg.Status,
+		arg.StatusReason,
+		arg.StatusChangedAtUtc,
+		arg.UpdatedAt,
+	)
+	var i Employer
+	err := row.Scan(
+		&i.ID,
+		&i.LegalName,
+		&i.Rfc,
+		&i.EmployerRegistration,
+		&i.SizeBand,
+		&i.RetentionActiveMonths,
+		&i.RetentionAfterTerminationMonths,
+		&i.GeolocationEnabled,
+		&i.Status,
+		&i.StatusReason,
+		&i.StatusChangedAtUtc,
+		&i.CreatedByUserID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
