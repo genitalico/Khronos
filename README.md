@@ -55,6 +55,7 @@ khronos/
 │   │   ├── stps-2026-12-16.txt   # Texto de las Disposiciones STPS (DOF 16/12/2026)
 │   │   └── matriz-cumplimiento.md# Trazabilidad norma → requisito
 │   ├── decisiones-pendientes.md  # Decisiones D1–D9 (resueltas)
+│   ├── base-de-datos.md          # Esquema canónico de BD (base obligatoria)
 │   └── specs/                    # Specs técnicos 00–05
 ├── contracts/
 │   └── openapi.json              # OpenAPI 3.1 generado por Huma v2 (fuente única del contrato)
@@ -76,6 +77,10 @@ khronos/
 ├── docker-compose.yml            # khronos + PostgreSQL
 └── Makefile                      # test, sqlc, openapi, gen-clients, up/down
 ```
+
+## Base de datos
+
+[`docs/base-de-datos.md`](docs/base-de-datos.md) es la **base obligatoria del esquema de base de datos**: resume las 27 tablas (agrupadas en 5 dominios), el diagrama entidad–relación, el diccionario tabla por tabla y las reglas de RLS, append-only y cadena de hashes, sincronizado con el [spec 01](docs/specs/01-modelo-datos-y-ledger.md). Las migraciones goose y las consultas sqlc deben cumplirlo; si difiere del spec 01, manda el spec 01 y ambos se corrigen en el mismo cambio.
 
 ## Specs
 
