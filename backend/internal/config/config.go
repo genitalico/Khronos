@@ -5,6 +5,9 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"time"
+
+	"gitlab.80bits.com/grokbot/registro-jornada-laboral/backend/internal/auth"
 )
 
 // Config contiene la configuración en tiempo de ejecución del binario Khronos.
@@ -13,6 +16,9 @@ type Config struct {
 	DatabaseURL          string
 	MigrationDatabaseURL string
 	LogLevel             slog.Level
+	JWTSigningKey        string
+	AccessTokenTTL       time.Duration
+	RefreshTokenTTL      time.Duration
 }
 
 // Load lee la configuración desde variables de entorno con valores por defecto seguros para desarrollo.
@@ -32,11 +38,32 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	accessTTL := auth.DefaultAccessTokenTTL
+	if raw := strings.TrimSpace(os.Getenv("KHRONOS_ACCESS_TOKEN_TTL")); raw != "" {
+		d, err := time.ParseDuration(raw)
+		if err != nil || d <= 0 {
+			return Config{}, fmt.Errorf("KHRONOS_ACCESS_TOKEN_TTL inválido: %q", raw)
+		}
+		accessTTL = d
+	}
+
+	refreshTTL := auth.DefaultRefreshTokenTTL
+	if raw := strings.TrimSpace(os.Getenv("KHRONOS_REFRESH_TOKEN_TTL")); raw != "" {
+		d, err := time.ParseDuration(raw)
+		if err != nil || d <= 0 {
+			return Config{}, fmt.Errorf("KHRONOS_REFRESH_TOKEN_TTL inválido: %q", raw)
+		}
+		refreshTTL = d
+	}
+
 	return Config{
 		HTTPAddr:             addr,
 		DatabaseURL:          dbURL,
 		MigrationDatabaseURL: migURL,
 		LogLevel:             level,
+		JWTSigningKey:        strings.TrimSpace(os.Getenv("KHRONOS_JWT_SIGNING_KEY")),
+		AccessTokenTTL:       accessTTL,
+		RefreshTokenTTL:      refreshTTL,
 	}, nil
 }
 

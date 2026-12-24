@@ -12,6 +12,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"gitlab.80bits.com/grokbot/registro-jornada-laboral/backend/internal/auth"
+	"gitlab.80bits.com/grokbot/registro-jornada-laboral/backend/internal/platform/clock"
 )
 
 const RequestIDHeader = "X-Request-Id"
@@ -24,6 +28,9 @@ type ReadinessCheck func(ctx context.Context) error
 // Options configura el servidor HTTP de Khronos.
 type Options struct {
 	Logger         *slog.Logger
+	Pool           *pgxpool.Pool
+	Tokens         *auth.TokenManager
+	Clock          clock.Clock
 	ReadinessCheck ReadinessCheck
 }
 
@@ -32,6 +39,9 @@ type Server struct {
 	router chi.Router
 	api    huma.API
 	logger *slog.Logger
+	pool   *pgxpool.Pool
+	tokens *auth.TokenManager
+	clock  clock.Clock
 }
 
 type HealthResponse struct {
@@ -53,23 +63,40 @@ func NewServer(opts Options) *Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	clk := opts.Clock
+	if clk == nil {
+		clk = clock.RealClock{}
+	}
+	tokens := opts.Tokens
+	if tokens == nil {
+		var err error
+		tokens, err = auth.NewTokenManager(nil, clk, auth.DefaultAccessTokenTTL, auth.DefaultRefreshTokenTTL)
+		if err != nil {
+			panic(err)
+		}
+	}
 
 	router := chi.NewRouter()
 	router.Use(requestIDMiddleware)
 	router.Use(middleware.Recoverer)
 
-	humaCfg := huma.DefaultConfig("Khronos API", "0.1.0")
+	s := &Server{
+		router: router,
+		logger: logger,
+		pool:   opts.Pool,
+		tokens: tokens,
+		clock:  clk,
+	}
+
+	router.Use(s.bearerAuthMiddleware)
+
+	humaCfg := huma.DefaultConfig("Khronos API", "0.2.0")
 	humaCfg.Info.Description = "Registro Electrónico de la Jornada Laboral (LFT / STPS)."
 	humaCfg.OpenAPIPath = "/openapi"
 	humaCfg.DocsPath = "/docs"
 
 	api := humachi.New(router, humaCfg)
-
-	s := &Server{
-		router: router,
-		api:    api,
-		logger: logger,
-	}
+	s.api = api
 
 	huma.Register(api, huma.Operation{
 		OperationID: "get-healthz",
@@ -104,6 +131,8 @@ func NewServer(opts Options) *Server {
 		resp.Body.Database = "ok"
 		return resp, nil
 	})
+
+	s.registerAuthRoutes()
 
 	return s
 }

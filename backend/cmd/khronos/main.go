@@ -14,6 +14,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"gitlab.80bits.com/grokbot/registro-jornada-laboral/backend/internal/auth"
 	"gitlab.80bits.com/grokbot/registro-jornada-laboral/backend/internal/config"
 	"gitlab.80bits.com/grokbot/registro-jornada-laboral/backend/internal/db"
 	"gitlab.80bits.com/grokbot/registro-jornada-laboral/backend/internal/httpapi"
@@ -73,9 +76,12 @@ func runServe(args []string) error {
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
 
-	var readiness httpapi.ReadinessCheck
+	var (
+		pool      *pgxpool.Pool
+		readiness httpapi.ReadinessCheck
+	)
 	if cfg.DatabaseURL != "" {
-		pool, err := db.NewPool(context.Background(), cfg.DatabaseURL)
+		pool, err = db.NewPool(context.Background(), cfg.DatabaseURL)
 		if err != nil {
 			return err
 		}
@@ -85,8 +91,18 @@ func runServe(args []string) error {
 		}
 	}
 
+	tokens, err := auth.NewTokenManagerFromBase64Seed(cfg.JWTSigningKey, nil, cfg.AccessTokenTTL, cfg.RefreshTokenTTL)
+	if err != nil {
+		return err
+	}
+	if cfg.JWTSigningKey == "" {
+		logger.Warn("KHRONOS_JWT_SIGNING_KEY no configurado; usando llave Ed25519 efímera en memoria")
+	}
+
 	srv := httpapi.NewServer(httpapi.Options{
 		Logger:         logger,
+		Pool:           pool,
+		Tokens:         tokens,
 		ReadinessCheck: readiness,
 	})
 

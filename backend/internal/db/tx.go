@@ -20,6 +20,16 @@ func WithPlatformTx(ctx context.Context, pool *pgxpool.Pool, fn func(ctx context
 	return withTx(ctx, pool, pgx.TxOptions{}, "platform", "", fn)
 }
 
+// WithPlatformTenantTx ejecuta fn dentro de una transacción de escritura en alcance platform
+// acotada a un employer_id concreto (p. ej. alta de tenant con semillas iniciales, o registro
+// atómico de sesión de soporte en platform_audit_log + audit_log del tenant).
+func WithPlatformTenantTx(ctx context.Context, pool *pgxpool.Pool, employerID uuid.UUID, fn func(ctx context.Context, tx pgx.Tx) error) error {
+	if employerID == uuid.Nil {
+		return ErrMissingEmployerID
+	}
+	return withTx(ctx, pool, pgx.TxOptions{}, "platform", employerID.String(), fn)
+}
+
 // WithTenantTx ejecuta fn dentro de una transacción con app.current_scope = 'tenant'
 // y app.current_employer_id fijado al empleador indicado (spec 01 §2).
 func WithTenantTx(ctx context.Context, pool *pgxpool.Pool, employerID uuid.UUID, fn func(ctx context.Context, tx pgx.Tx) error) error {
