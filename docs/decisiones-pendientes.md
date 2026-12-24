@@ -5,9 +5,9 @@ Decisiones por acordar con Galileo antes de redactar los specs `docs/specs/00` a
 | ID | Decisión | Estado |
 |---|---|---|
 | D1 | Nombre del proyecto/repo y namespace en GitLab | Pendiente |
-| D2 | Stack backend y base de datos | Resuelta (Go + PostgreSQL) |
+| D2 | Stack backend y base de datos | Resuelta (Go + chi + Huma v2 + PostgreSQL + pgx/v5 + sqlc + goose) |
 | D3 | Arquitectura multi-tenant y modelo de centros de trabajo | Resuelta (multi-tenant con `employer_id` + RLS) |
-| D4 | Frontend / clientes del MVP | Parcial (Web Admin + PWA; falta stack front) |
+| D4 | Frontend / clientes del MVP | Resuelta (Svelte 5 + Vite + TS para Admin; Flutter Android/iOS/Web para Empleados/Kiosco) |
 | D5 | Estrategia de no repudio e integridad | Resuelta (hash chain + firma + sellado de tiempo) |
 | D6 | Política por defecto de la ventana de aclaraciones | Resuelta (15 días por defecto, configurable) |
 | D7 | Política por defecto de retención | Resuelta (mínimo legal 1+1 año; acción al vencer después) |
@@ -24,9 +24,9 @@ Decisiones por acordar con Galileo antes de redactar los specs `docs/specs/00` a
 
 ## D2. Stack backend y base de datos
 
-- **Opciones consideradas:** C# / .NET 10 + PostgreSQL, Go + PostgreSQL, TypeScript (Node.js) + PostgreSQL.
-- **Consideraciones:** soporte transaccional fuerte, restricciones a nivel de base de datos para impedir `UPDATE`/`DELETE` sobre eventos, manejo de zonas horarias, generación de PDF.
-- **Decisión (2026-12-23):** **Go (Golang) + PostgreSQL** como stack base de backend.
+- **Decisión (2026-12-23):** **Go (Golang) + PostgreSQL**.
+  - **API HTTP / contrato:** `go-chi/chi/v5` + `Huma v2` (validación declarativa por structs, errores RFC 9457 y OpenAPI 3.1 automático para generar tipos/clientes en Svelte 5 y Flutter).
+  - **Acceso a datos y migraciones:** `pgx/v5` + `sqlc` (SQL tipado en compilación, sin ORM mágico, ideal para ledger append-only y RLS) + `goose` para migraciones.
 
 ## D3. Arquitectura multi-tenant y modelo de centros de trabajo
 
@@ -35,9 +35,9 @@ Decisiones por acordar con Galileo antes de redactar los specs `docs/specs/00` a
 
 ## D4. Frontend / clientes del MVP
 
-- **Opciones consideradas:** Web Admin (RH), Portal/PWA del empleado, Kiosco PWA/tablet offline, App móvil nativa, integraciones con relojes checadores.
-- **Decisión parcial (2026-12-23):** **Web Admin + PWA** para empleados (fichaje, consulta y aclaraciones; extensible a modo kiosco offline). App móvil nativa queda para una fase posterior sobre la misma API REST.
-- **Pendiente dentro de D4:** elegir la tecnología/framework del frontend PWA (por ejemplo React/Vite + TypeScript, Next.js, Vue/Nuxt, SvelteKit, o Go + templ/HTMX si se busca simplicidad).
+- **Decisión (2026-12-23):** arquitectura de dos clientes sobre la misma API REST OpenAPI 3.1 en Go:
+  - **Panel Web Admin (RH / persona empleadora):** **Svelte 5 + Vite + TypeScript** (compilado a estáticos servibles dentro de la misma imagen Docker).
+  - **App del Empleado y Kiosco:** **Flutter** compilado para **Android, iOS y Web** (reloj monotónico del OS, biometría local sin guardar biométricos en servidor y cola offline con abstracción SQLite en móvil / IndexedDB en Web).
 
 ## D5. Estrategia de no repudio e integridad
 
