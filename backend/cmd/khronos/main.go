@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"gitlab.80bits.com/grokbot/registro-jornada-laboral/backend/internal/config"
+	"gitlab.80bits.com/grokbot/registro-jornada-laboral/backend/internal/db"
 	"gitlab.80bits.com/grokbot/registro-jornada-laboral/backend/internal/httpapi"
 )
 
@@ -103,8 +104,24 @@ func runServe(args []string) error {
 	}
 }
 
-func runMigrate(_ []string) error {
-	return errors.New("las migraciones goose se integrarán en el siguiente paso (db/migrate)")
+func runMigrate(args []string) error {
+	fs := flag.NewFlagSet("migrate", flag.ContinueOnError)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return errors.New("uso: khronos migrate <up|down|status>")
+	}
+
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	return db.RunMigrations(ctx, cfg.MigrationDatabaseURL, db.MigrateAction(fs.Arg(0)))
 }
 
 func runBootstrapSuperAdmin(_ []string) error {
