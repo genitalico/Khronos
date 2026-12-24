@@ -1,6 +1,6 @@
 # Decisiones pendientes
 
-Decisiones por acordar con Galileo antes de redactar los specs `docs/specs/00` a `05`. Cada decisión registra opciones, recomendación inicial (si la hay) y estado.
+Decisiones acordadas con Galileo para los specs `docs/specs/00` a `05`. Cada decisión registra su contexto, la decisión y su estado. **D1–D9 están resueltas.**
 
 | ID | Decisión | Estado |
 |---|---|---|
@@ -12,6 +12,7 @@ Decisiones por acordar con Galileo antes de redactar los specs `docs/specs/00` a
 | D6 | Política por defecto de la ventana de aclaraciones | Resuelta (15 días por defecto, configurable) |
 | D7 | Política por defecto de retención | Resuelta (mínimo legal 1+1 año; acción al vencer después) |
 | D8 | Despliegue y operación | Resuelta (imagen Docker portable) |
+| D9 | Estructura del repositorio | Resuelta (monorepo modular con `backend/`, `web-admin/`, `app/`, `contracts/`) |
 
 ---
 
@@ -58,3 +59,9 @@ Decisiones por acordar con Galileo antes de redactar los specs `docs/specs/00` a
 ## D8. Despliegue y operación
 
 - **Decisión (2026-12-23):** **Imagen Docker portable** (más `docker-compose.yml` para desarrollo/operación local) desplegable en cualquier plataforma que soporte contenedores (VPS, Azure Container Apps, etc.), considerando respaldos (STPS Séptima III) y disponibilidad (Segunda IV).
+
+## D9. Estructura del repositorio
+
+- **Decisión (2026-12-23):** **monorepo modular**: un solo repositorio Git con tres proyectos independientes (`backend/`, `web-admin/`, `app/`), más `contracts/` (`openapi.json` generado por Huma v2 como fuente única del contrato) y `docs/`.
+- **Backend:** monolito modular en Go (`internal/org`, `internal/ledger`, `internal/compliance`, `internal/disputes`, `internal/exports`, `internal/platform`; `db/migrations` con goose y `db/queries` con sqlc), sin microservicios.
+- **Entrega:** el `Dockerfile` multi-stage compila `web-admin/` a estáticos y el binario de `backend/` en una sola imagen (D8).
